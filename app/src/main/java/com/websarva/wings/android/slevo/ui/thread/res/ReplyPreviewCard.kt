@@ -173,6 +173,7 @@ internal fun ReplyTargetPreviewCard(
 /** 通常表示・開示表示のヘッダーと本文・画像を既存のカード形式で構成する。 */
 @Composable
 internal fun ReplyPreviewPostContent(
+    modifier: Modifier = Modifier,
     post: ReplyPreviewPostUiModel,
     hostNamespace: String,
     previewType: ImageReplyPreviewType,
@@ -209,7 +210,7 @@ internal fun ReplyPreviewPostContent(
 
     // --- Existing clickable post content and inner spacing ---
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 if (isNgHidden) Modifier.clickable(onClick = {}) else Modifier.clickable(

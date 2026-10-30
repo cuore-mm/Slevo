@@ -82,6 +82,12 @@ class PostReplyPreviewsTest {
         composeRule.onAllNodesWithTag("reply-preview-source-divider").assertCountEquals(2)
         val sourceRail = composeRule.onNodeWithTag("reply-preview-source-rail-2")
         assertTrue(sourceRail.fetchSemanticsNode().boundsInRoot.height > 0f)
+        val lastRail = composeRule.onNodeWithTag("reply-preview-source-rail-6")
+            .fetchSemanticsNode().boundsInRoot
+        val footerRail = composeRule.onNodeWithTag("reply-preview-source-footer-rail")
+            .fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("reply-preview-source-footer-divider").assertExists()
+        assertTrue("The footer rail must be separated from the last post", lastRail.bottom < footerRail.top)
         val overflow = composeRule.onNodeWithText("全5件を表示")
         assertTrue(
             overflow.fetchSemanticsNode().boundsInRoot.height >=

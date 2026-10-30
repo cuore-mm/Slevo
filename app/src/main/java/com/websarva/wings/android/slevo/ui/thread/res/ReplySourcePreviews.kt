@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,7 +70,7 @@ internal fun ReplySourcePreviews(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
             }
-            Column(
+            ReplyPreviewPostContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
@@ -78,52 +79,69 @@ internal fun ReplySourcePreviews(
                             railColor,
                             Offset(strokeWidth / 2, 0f),
                             Offset(strokeWidth / 2, size.height),
-                            strokeWidth
+                            strokeWidth,
                         )
                     }
                     .testTag("reply-preview-source-rail-${preview.postNumber}"),
+                post = preview,
+                hostNamespace = hostNamespace,
+                previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                onHide = null,
+                headerTextScale = headerTextScale,
+                bodyTextScale = bodyTextScale,
+                lineHeightEm = lineHeightEm,
+                onOpenPost = { onReplyClick(preview.postNumber) },
+                onImageClick = onImageClick,
+                onImageLongPress = onImageLongPress,
+                imageLoadFailureByUrl = imageLoadFailureByUrl,
+                onImageLoadStart = onImageLoadStart,
+                onImageLoadError = onImageLoadError,
+                onImageLoadSuccess = onImageLoadSuccess,
+                onImageRetry = onImageRetry,
+                enableSharedElement = enableSharedElement,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        }
+        // --- Overflow action separated from the last post ---
+        val footerState = state.replySourceFooterState
+        if (footerState != null) {
+            HorizontalDivider(
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                    .testTag("reply-preview-source-footer-divider"),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val strokeWidth = 2.dp.toPx()
+                        drawLine(
+                            railColor,
+                            Offset(strokeWidth / 2, 0f),
+                            Offset(strokeWidth / 2, size.height),
+                            strokeWidth,
+                        )
+                    }
+                    .testTag("reply-preview-source-footer-rail"),
             ) {
-                ReplyPreviewPostContent(
-                    post = preview,
-                    hostNamespace = hostNamespace,
-                    previewType = ImageReplyPreviewType.REPLY_SOURCE,
-                    onHide = null,
-                    headerTextScale = headerTextScale,
-                    bodyTextScale = bodyTextScale,
-                    lineHeightEm = lineHeightEm,
-                    onOpenPost = { onReplyClick(preview.postNumber) },
-                    onImageClick = onImageClick,
-                    onImageLongPress = onImageLongPress,
-                    imageLoadFailureByUrl = imageLoadFailureByUrl,
-                    onImageLoadStart = onImageLoadStart,
-                    onImageLoadError = onImageLoadError,
-                    onImageLoadSuccess = onImageLoadSuccess,
-                    onImageRetry = onImageRetry,
-                    enableSharedElement = enableSharedElement,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
+                val description = stringResource(
+                    R.string.reply_preview_open_source_list,
+                    state.replySourceNumbers.size,
                 )
-                // 省略操作は一覧の末尾に配置し、最後の縦線の内側に収める。
-                val footerState = state.replySourceFooterState
-                if (index == state.replySourcePreviews.lastIndex && footerState != null) {
-                    HorizontalDivider()
-                    val description = stringResource(
-                        R.string.reply_preview_open_source_list,
-                        state.replySourceNumbers.size,
-                    )
-                    ReplyPreviewFooterContent(
-                        state = footerState,
-                        modifier = Modifier.clickable(
-                            role = Role.Button,
-                            onClickLabel = description,
-                            onClick = { onReplyNumbersClick(state.replySourceNumbers) },
-                        ).semantics { contentDescription = description }
-                            .padding(
-                                horizontal = 12.dp,
-                                vertical = 8.dp,
-                            ),
-                    )
-                }
+                ReplyPreviewFooterContent(
+                    state = footerState,
+                    modifier = Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = description,
+                        onClick = { onReplyNumbersClick(state.replySourceNumbers) },
+                    ).semantics { contentDescription = description }
+                        .padding(
+                            horizontal = 12.dp,
+                            vertical = 8.dp,
+                        ),
+                )
             }
         }
     }
