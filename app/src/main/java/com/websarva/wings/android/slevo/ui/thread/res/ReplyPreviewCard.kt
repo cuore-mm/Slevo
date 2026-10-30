@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,6 +175,10 @@ internal fun ReplyTargetPreviewCard(
 @Composable
 internal fun ReplyPreviewPostContent(
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = REPLY_PREVIEW_CONTENT_HORIZONTAL_PADDING,
+        vertical = REPLY_PREVIEW_CONTENT_VERTICAL_PADDING,
+    ),
     post: ReplyPreviewPostUiModel,
     hostNamespace: String,
     previewType: ImageReplyPreviewType,
@@ -219,10 +224,7 @@ internal fun ReplyPreviewPostContent(
                     onClick = onOpenPost,
                 ),
             )
-            .padding(
-                horizontal = REPLY_PREVIEW_CONTENT_HORIZONTAL_PADDING,
-                vertical = REPLY_PREVIEW_CONTENT_VERTICAL_PADDING,
-            ),
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (previewType == ImageReplyPreviewType.REPLY_TARGET) {

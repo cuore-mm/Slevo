@@ -5,14 +5,16 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -62,10 +64,14 @@ internal fun ReplySourcePreviews(
     ) {
         // --- Oldest visible previews and separators ---
         state.replySourcePreviews.forEachIndexed { index, preview ->
+            val topGap = if (index > 0) 4.dp else 0.dp
+            val bottomGap = if (index < state.replySourcePreviews.lastIndex ||
+                state.replySourceFooterState != null
+            ) 4.dp else 0.dp
             if (index > 0) {
                 HorizontalDivider(
                     modifier = Modifier
-                        .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                        .padding(start = 8.dp)
                         .testTag("reply-preview-source-divider"),
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
@@ -75,14 +81,22 @@ internal fun ReplySourcePreviews(
                     .fillMaxWidth()
                     .drawBehind {
                         val strokeWidth = 2.dp.toPx()
+                        // 線の端はリップルの角から内側に収め、表示内容の余白は変えない。
                         drawLine(
                             railColor,
-                            Offset(strokeWidth / 2, 0f),
-                            Offset(strokeWidth / 2, size.height),
+                            Offset(strokeWidth / 2, 4.dp.toPx()),
+                            Offset(strokeWidth / 2, size.height - 4.dp.toPx()),
                             strokeWidth,
                         )
                     }
-                    .testTag("reply-preview-source-rail-${preview.postNumber}"),
+                    .testTag("reply-preview-source-rail-${preview.postNumber}")
+                    .clip(MaterialTheme.shapes.medium),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    top = 8.dp + topGap,
+                    end = 12.dp,
+                    bottom = 8.dp + bottomGap,
+                ),
                 post = preview,
                 hostNamespace = hostNamespace,
                 previewType = ImageReplyPreviewType.REPLY_SOURCE,
@@ -108,41 +122,42 @@ internal fun ReplySourcePreviews(
         if (footerState != null) {
             HorizontalDivider(
                 modifier = Modifier
-                    .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                    .padding(start = 8.dp)
                     .testTag("reply-preview-source-footer-divider"),
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            Box(
+            val description = stringResource(
+                R.string.reply_preview_open_source_list,
+                state.replySourceNumbers.size,
+            )
+            ReplyPreviewFooterContent(
+                state = footerState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
                         val strokeWidth = 2.dp.toPx()
                         drawLine(
                             railColor,
-                            Offset(strokeWidth / 2, 0f),
-                            Offset(strokeWidth / 2, size.height),
+                            Offset(strokeWidth / 2, 4.dp.toPx()),
+                            Offset(strokeWidth / 2, size.height - 4.dp.toPx()),
                             strokeWidth,
                         )
                     }
-                    .testTag("reply-preview-source-footer-rail"),
-            ) {
-                val description = stringResource(
-                    R.string.reply_preview_open_source_list,
-                    state.replySourceNumbers.size,
-                )
-                ReplyPreviewFooterContent(
-                    state = footerState,
-                    modifier = Modifier.clickable(
+                    .testTag("reply-preview-source-footer-rail")
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(
                         role = Role.Button,
                         onClickLabel = description,
                         onClick = { onReplyNumbersClick(state.replySourceNumbers) },
                     ).semantics { contentDescription = description }
+                        .heightIn(min = 48.dp)
                         .padding(
-                            horizontal = 12.dp,
-                            vertical = 8.dp,
+                            start = 12.dp,
+                            top = 12.dp,
+                            end = 12.dp,
+                            bottom = 8.dp,
                         ),
-                )
-            }
+            )
         }
     }
 }
@@ -151,7 +166,7 @@ internal fun ReplySourcePreviews(
 @Composable
 private fun PostReplyPreviewsPreview() {
     SlevoTheme {
-        SharedTransitionLayout {
+        SharedTransitionLayout(modifier = Modifier.padding(16.dp)) {
             AnimatedVisibility(visible = true) {
                 ReplySourcePreviews(
                     state = PostReplyPreviewUiState(
