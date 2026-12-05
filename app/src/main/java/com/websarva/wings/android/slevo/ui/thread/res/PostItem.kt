@@ -116,6 +116,9 @@ fun PostItem(
     // --- 表示 ---
     val bodyFontSize = MaterialTheme.typography.bodyMedium.fontSize * bodyTextScale
     val headerFontSize = MaterialTheme.typography.bodyMedium.fontSize * headerTextScale
+    val sourcePreviewState = replyPreviewState?.takeIf {
+        hiddenHeaderStatus == null && it.replySourcePreviews.isNotEmpty()
+    }
     PostItemContainer(
         modifier = modifier,
         indentWidth = indentWidth,
@@ -128,6 +131,29 @@ fun PostItem(
         },
         showMyPostIndicator = isMyPost,
         onContentClick = if (hiddenHeaderStatus == null) onContentClick else null,
+        footer = sourcePreviewState?.let { previewState ->
+            {
+                ReplySourcePreviews(
+                    state = previewState,
+                    hostNamespace = transitionNamespace,
+                    headerTextScale = headerTextScale,
+                    bodyTextScale = bodyTextScale,
+                    lineHeightEm = lineHeight,
+                    onReplyClick = { number -> onReplyClick?.invoke(number) },
+                    onReplyNumbersClick = onReplyFromClick,
+                    onImageClick = onImageClick,
+                    onImageLongPress = onImageLongPress,
+                    imageLoadFailureByUrl = imageLoadFailureByUrl,
+                    onImageLoadStart = onImageLoadStart,
+                    onImageLoadError = onImageLoadError,
+                    onImageLoadSuccess = onImageLoadSuccess,
+                    onImageRetry = onImageRetry,
+                    enableSharedElement = enableSharedElement,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            }
+        },
     ) {
         PostItemHeader(
             uiModel = PostHeaderUiModel(
@@ -205,27 +231,6 @@ fun PostItem(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope
             )
-            replyPreviewState?.let { previewState ->
-                ReplySourcePreviews(
-                    state = previewState,
-                    hostNamespace = transitionNamespace,
-                    headerTextScale = headerTextScale,
-                    bodyTextScale = bodyTextScale,
-                    lineHeightEm = lineHeight,
-                    onReplyClick = { number -> onReplyClick?.invoke(number) },
-                    onReplyNumbersClick = onReplyFromClick,
-                    onImageClick = onImageClick,
-                    onImageLongPress = onImageLongPress,
-                    imageLoadFailureByUrl = imageLoadFailureByUrl,
-                    onImageLoadStart = onImageLoadStart,
-                    onImageLoadError = onImageLoadError,
-                    onImageLoadSuccess = onImageLoadSuccess,
-                    onImageRetry = onImageRetry,
-                    enableSharedElement = enableSharedElement,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
-            }
         }
     }
 }

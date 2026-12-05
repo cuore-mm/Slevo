@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 
+/** 投稿と返信元プレビューの内容に共通する横方向の余白。 */
+internal val POST_ITEM_HORIZONTAL_PADDING = 16.dp
+
 /**
  * 投稿1件の外枠を描画し、押下/長押し/通常タップをまとめて処理する。
  */
@@ -39,6 +42,7 @@ internal fun PostItemContainer(
     onRequestMenu: () -> Unit,
     showMyPostIndicator: Boolean,
     onContentClick: (() -> Unit)?,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     // --- フィードバック ---
@@ -103,10 +107,28 @@ internal fun PostItemContainer(
                                 onRequestMenu()
                             }
                         )
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    },
             ) {
-                content()
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = POST_ITEM_HORIZONTAL_PADDING,
+                        top = 8.dp,
+                        end = POST_ITEM_HORIZONTAL_PADDING,
+                        bottom = if (footer == null) 8.dp else 0.dp,
+                    ),
+                ) {
+                    content()
+                }
+                // フッターの操作領域は右端と下端まで広げる。
+                footer?.let {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = POST_ITEM_HORIZONTAL_PADDING),
+                    ) {
+                        it()
+                    }
+                }
             }
         }
     }
