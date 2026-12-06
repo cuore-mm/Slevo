@@ -422,7 +422,7 @@ private fun ReplyPreviewPostBody(
                 lineHeight = lineHeightEm.em,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (post.imageUrls.isNotEmpty()) {

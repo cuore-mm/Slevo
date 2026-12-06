@@ -175,7 +175,7 @@ internal fun PostItemBody(
                     val isNgTarget = selectedPost != null && selected?.status == ReplyTargetCandidateStatus.NG
                     val isRevealed = selected?.postNumber in revealedReplyTargetNumbers
                     ReplyTargetPreviewCard(
-                        modifier = Modifier.padding(vertical = 4.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                         post = selectedPost,
                         hostNamespace = transitionNamespace,
                         overflowCount = target.overflowCount,
