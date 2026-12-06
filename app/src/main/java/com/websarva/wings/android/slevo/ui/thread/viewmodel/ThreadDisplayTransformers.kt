@@ -33,18 +33,7 @@ internal data class TreePopupSelection(
  * IDの総数・通番・返信元の逆引きを同時に算出する。
  */
 internal fun deriveReplyMaps(posts: List<ThreadPostUiModel>): Triple<Map<String, Int>, List<Int>, Map<Int, List<Int>>> {
-    // --- ID集計 ---
-    val idCountMap = posts.groupingBy { it.header.id }.eachCount()
-    // --- ID通番 ---
-    val idIndexList = run {
-        val indexMap = mutableMapOf<String, Int>()
-        posts.map { reply ->
-            val id = reply.header.id
-            val idx = (indexMap[id] ?: 0) + 1
-            indexMap[id] = idx
-            idx
-        }
-    }
+    val (idCountMap, idIndexList) = deriveThreadIdStats(posts)
     // --- 返信元マップ ---
     val replySourceMap = run {
         val map = mutableMapOf<Int, MutableList<Int>>()
@@ -58,6 +47,23 @@ internal fun deriveReplyMaps(posts: List<ThreadPostUiModel>): Triple<Map<String,
         map.mapValues { it.value.toList() }
     }
     return Triple(idCountMap, idIndexList, replySourceMap)
+}
+
+/** 全投稿のID別総数と、投稿順に対応する同一ID内の通番を返す。 */
+internal fun deriveThreadIdStats(posts: List<ThreadPostUiModel>): Pair<Map<String, Int>, List<Int>> {
+    // --- ID集計 ---
+    val idCountMap = posts.groupingBy { it.header.id }.eachCount()
+    // --- ID通番 ---
+    val idIndexList = run {
+        val indexMap = mutableMapOf<String, Int>()
+        posts.map { reply ->
+            val id = reply.header.id
+            val idx = (indexMap[id] ?: 0) + 1
+            indexMap[id] = idx
+            idx
+        }
+    }
+    return idCountMap to idIndexList
 }
 
 /** 存在しNGでない返信レスだけを番号順に保持する表示用逆引きマップを作る。 */

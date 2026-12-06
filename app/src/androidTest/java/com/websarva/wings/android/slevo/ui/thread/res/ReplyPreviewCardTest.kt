@@ -42,6 +42,7 @@ import com.websarva.wings.android.slevo.ui.common.transition.ImageReplyPreviewTy
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
+import com.websarva.wings.android.slevo.ui.theme.idColor
 import com.websarva.wings.android.slevo.ui.theme.replyCountColor
 import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
 import org.junit.Assert.assertEquals
@@ -453,6 +454,65 @@ class ReplyPreviewCardTest {
             .performTouchInput { click() }
         targetNumber.performTouchInput { click() }
         assertEquals(listOf(1, 2), opened)
+    }
+
+    /** 両プレビューのID通番・総数と控えめなID色を表示する。 */
+    @Test
+    fun previewIdsUseNormalPositionAndSubtleColor() {
+        // --- 同一ID、単独ID、空IDとNG返信先 ---
+        val hidden = mutableStateOf(true)
+        composeRule.setContent {
+            SlevoTheme {
+                Column {
+                    Text("ID色の見本", color = idColor(3))
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(
+                            1, "名前", "shared", "返信元", emptyList(), idIndex = 2, idTotal = 3,
+                        ),
+                        previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                        onOpenPost = {},
+                    )
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(
+                            2, "名前", "shared", "返信先", emptyList(), idIndex = 3, idTotal = 3,
+                        ),
+                        previewType = ImageReplyPreviewType.REPLY_TARGET,
+                        isNgHidden = hidden.value,
+                        onReveal = { hidden.value = false },
+                        onHide = { hidden.value = true },
+                        onOpenPost = {},
+                    )
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(3, "名前", "unique", "単独ID", emptyList()),
+                        previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                        onOpenPost = {},
+                    )
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(4, "名前", "", "IDなし", emptyList()),
+                        previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                        onOpenPost = {},
+                    )
+                }
+            }
+        }
+
+        // --- 返信元のID色と件数、単独・空ID ---
+        val color = textLayoutResult("ID色の見本").layoutInput.style.color.copy(alpha = 0.8f)
+        val sourceText = "1  名前  ID:shared (2/3)"
+        assertEquals(color, textLayoutResult(sourceText).layoutInput.text.spanStyles.last().item.color)
+        composeRule.onNodeWithText("3  名前  ID:unique", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("4  名前", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("  名前  ID:shared (3/3)", useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("reply-preview-metadata-1", useUnmergedTree = true)
+            .assertHasNoClickAction()
+
+        // --- NG開示後のID情報と色 ---
+        composeRule.runOnIdle { hidden.value = false }
+        val targetText = "  名前  ID:shared (3/3)"
+        assertEquals(color, textLayoutResult(targetText).layoutInput.text.spanStyles.single().item.color)
+        composeRule.onNodeWithTag("reply-preview-metadata-2", useUnmergedTree = true)
+            .assertHasNoClickAction()
     }
 
     /** 画像のみのプレビューはヘッダーとサムネイルだけを配置する。 */

@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +56,7 @@ import com.websarva.wings.android.slevo.ui.common.ImageThumbnail
 import com.websarva.wings.android.slevo.ui.common.transition.ImageReplyPreviewType
 import com.websarva.wings.android.slevo.ui.common.transition.ImageSharedTransitionKeyFactory
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
+import com.websarva.wings.android.slevo.ui.theme.idColor
 import com.websarva.wings.android.slevo.ui.theme.replyCountColor
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewFooterUiState
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
@@ -65,7 +68,7 @@ import com.websarva.wings.android.slevo.ui.util.ImageLoadProgressState
 
 private val REPLY_PREVIEW_CONTENT_HORIZONTAL_PADDING = 12.dp
 private val REPLY_PREVIEW_CONTENT_VERTICAL_PADDING = 8.dp
-private const val REPLY_PREVIEW_COUNT_ALPHA = 0.8f
+private const val REPLY_PREVIEW_ACCENT_ALPHA = 0.8f
 
 /** 返信先の投稿と未取得範囲を状態に応じてカード内に表示する。 */
 @Composable
@@ -293,10 +296,11 @@ private fun ReplyTargetAnimatedHeader(
 ) {
     // --- Fixed number and reply count ---
     val numberColor = if (post.replyCount > 0) {
-        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_COUNT_ALPHA)
+        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_ACCENT_ALPHA)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val idTextColor = replyPreviewIdColor(post.idTotal)
     Row(
         modifier = Modifier.fillMaxWidth().testTag("reply-preview-header-${post.postNumber}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -335,10 +339,7 @@ private fun ReplyTargetAnimatedHeader(
                     }
                 } else {
                     // 表示中だけ名前とIDを組み立て、元の順序と区切りを保つ。
-                    val metadata = buildString {
-                        if (post.name.isNotBlank()) append("  ${post.name}")
-                        if (post.id.isNotBlank()) append("  ID:${post.id}")
-                    }
+                    val metadata = buildReplyPreviewMetadata(post, idTextColor)
                     Text(
                         text = metadata,
                         modifier = Modifier.weight(1f)
@@ -366,17 +367,17 @@ private fun ReplyPreviewCardPostHeader(
 ) {
     // --- Metadata mapping ---
     val numberColor = if (post.replyCount > 0) {
-        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_COUNT_ALPHA)
+        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_ACCENT_ALPHA)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val idTextColor = replyPreviewIdColor(post.idTotal)
     val header = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = numberColor)) {
             append(post.postNumber.toString())
             if (post.replyCount > 0) append(" (${post.replyCount})")
         }
-        if (post.name.isNotBlank()) append("  ${post.name}")
-        if (post.id.isNotBlank()) append("  ID:${post.id}")
+        append(buildReplyPreviewMetadata(post, idTextColor))
     }
     // --- Existing header layout ---
     Row(
@@ -404,6 +405,27 @@ private fun ReplyPreviewCardPostHeader(
         }
     }
 }
+
+/** 同一IDの投稿数に応じたプレビュー用の控えめな色を返す。 */
+@Composable
+private fun replyPreviewIdColor(idTotal: Int): Color =
+    if (idTotal > 1) idColor(idTotal).copy(alpha = REPLY_PREVIEW_ACCENT_ALPHA) else Color.Unspecified
+
+/** 名前とIDを連結し、同一IDが複数ある場合は通番・総数と色を付ける。 */
+private fun buildReplyPreviewMetadata(post: ReplyPreviewPostUiModel, idTextColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        if (post.name.isNotBlank()) append("  ${post.name}")
+        if (post.id.isNotBlank()) {
+            append("  ")
+            if (post.idTotal > 1) {
+                withStyle(SpanStyle(color = idTextColor)) {
+                    append("ID:${post.id} (${post.idIndex}/${post.idTotal})")
+                }
+            } else {
+                append("ID:${post.id}")
+            }
+        }
+    }
 
 /** 本文と先頭画像を表示し、画像操作を既存の共有遷移へ接続する。 */
 @Composable
@@ -505,6 +527,8 @@ private fun ReplyPreviewCardPreview() {
                         id = "sample-id",
                         body = "返信内容のプレビューを表示します。",
                         imageUrls = emptyList(),
+                        idIndex = 2,
+                        idTotal = 3,
                     ),
                     hostNamespace = "thread-post-20",
                     previewType = ImageReplyPreviewType.REPLY_SOURCE,
@@ -546,6 +570,8 @@ private fun ReplyPreviewCardWithImagesPreview() {
                             "https://example.com/second.jpg",
                             "https://example.com/third.jpg",
                         ),
+                        idIndex = 2,
+                        idTotal = 3,
                     ),
                     hostNamespace = "thread-post-20",
                     headerTextScale = 1f,

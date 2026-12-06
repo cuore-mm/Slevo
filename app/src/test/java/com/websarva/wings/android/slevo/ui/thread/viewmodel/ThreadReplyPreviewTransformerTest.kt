@@ -14,6 +14,42 @@ import org.robolectric.RobolectricTestRunner
 /** [ThreadReplyPreviewTransformer] の返信先・返信元選択とプレビュー整形を検証するテスト。 */
 @RunWith(RobolectricTestRunner::class)
 class ThreadReplyPreviewTransformerTest {
+    /** 返信元・返信先のID集計はNGレスを含み、通常レスと同じ投稿順を使う。 */
+    @Test
+    fun derivesIdPositionAndTotalForSourceAndNgTargetPreviews() {
+        // --- 同一ID、単独ID、空IDを含む投稿 ---
+        val posts = listOf(
+            post("name1", "shared", "先頭"),
+            post("name2", "unique", "単独"),
+            post("name3", "shared", "中間"),
+            post("name4", "shared", "NG"),
+            post("name5", "", "IDなし"),
+            post("name6", "", "IDなし"),
+            post("host", "host", ">>1\n>>3\n>>5"),
+        )
+        val ngPostNumbers = setOf(1, 4)
+        val visibleReplySourceMap = deriveVisibleReplySourceMap(
+            posts = posts,
+            replySourceMap = mapOf(7 to listOf(1, 2, 3, 4, 5, 6)),
+            ngPostNumbers = ngPostNumbers,
+        )
+        val result = ThreadReplyPreviewTransformer.derive(
+            posts = posts,
+            visibleReplySourceMap = visibleReplySourceMap,
+            ngPostNumbers = ngPostNumbers,
+            defaultName = "",
+        ).getValue(7)
+
+        // --- 表示される返信元と、NG返信先を含む返信先 ---
+        assertEquals(listOf(2, 3, 5), result.replySourcePreviews.map { it.postNumber })
+        assertEquals(listOf(1 to 1, 2 to 3, 1 to 1), result.replySourcePreviews.map { it.idIndex to it.idTotal })
+        val targets = result.replyTargets.map { it.selectedCandidate }
+        assertEquals(ReplyTargetCandidateStatus.NG, targets[0]?.status)
+        assertEquals(1 to 3, targets[0]?.post?.let { it.idIndex to it.idTotal })
+        assertEquals(2 to 3, targets[1]?.post?.let { it.idIndex to it.idTotal })
+        assertEquals(1 to 1, targets[2]?.post?.let { it.idIndex to it.idTotal })
+    }
+
     /** 返信元とNG返信先の両方に、通常レスと同じ表示可能な返信数を渡す。 */
     @Test
     fun derivesVisibleReplyCountsForSourceAndNgTargetPreviews() {
