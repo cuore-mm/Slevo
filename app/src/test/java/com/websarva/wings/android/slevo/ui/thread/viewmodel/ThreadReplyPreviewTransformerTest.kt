@@ -14,6 +14,39 @@ import org.robolectric.RobolectricTestRunner
 /** [ThreadReplyPreviewTransformer] の返信先・返信元選択とプレビュー整形を検証するテスト。 */
 @RunWith(RobolectricTestRunner::class)
 class ThreadReplyPreviewTransformerTest {
+    /** 返信元とNG返信先の両方に、通常レスと同じ表示可能な返信数を渡す。 */
+    @Test
+    fun derivesVisibleReplyCountsForSourceAndNgTargetPreviews() {
+        // --- 投稿とNG除外済みの返信元 ---
+        val posts = (1..6).map { number ->
+            post(
+                name = "name$number",
+                id = "id$number",
+                content = if (number == 5) ">>1" else "レス$number",
+            )
+        }
+        val ngPostNumbers = setOf(1, 4)
+        val visibleReplySourceMap = deriveVisibleReplySourceMap(
+            posts = posts,
+            replySourceMap = mapOf(1 to listOf(2, 3, 4, 5, 6), 2 to listOf(4, 5)),
+            ngPostNumbers = ngPostNumbers,
+        )
+
+        // --- 返信元・返信先の件数と0件の扱い ---
+        val result = ThreadReplyPreviewTransformer.derive(
+            posts = posts,
+            visibleReplySourceMap = visibleReplySourceMap,
+            ngPostNumbers = ngPostNumbers,
+            defaultName = "",
+        )
+        val sources = result.getValue(1).replySourcePreviews
+        assertEquals(listOf(2, 3, 5), sources.map { it.postNumber })
+        assertEquals(listOf(1, 0, 0), sources.map { it.replyCount })
+        val target = result.getValue(5).replyTargets.single().selectedCandidate
+        assertEquals(ReplyTargetCandidateStatus.NG, target?.status)
+        assertEquals(4, target?.post?.replyCount)
+    }
+
     /** 最初の安価行の候補選択と、返信元三件の表示上限を検証する。 */
     @Test
     fun selectsFirstVisibleAnchorOnlyLineAndThreeOldestReplies() {

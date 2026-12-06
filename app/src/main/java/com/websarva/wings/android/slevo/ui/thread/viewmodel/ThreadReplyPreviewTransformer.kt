@@ -28,10 +28,16 @@ internal object ThreadReplyPreviewTransformer {
         val previewByNumber = mutableMapOf<Int, ReplyPreviewPostUiModel>()
         val replySourcePreviewByHost = mutableMapOf<Pair<Int, Int>, ReplyPreviewPostUiModel>()
 
+        /** レス番号に対応するプレビューを再利用し、必要な場合だけNGレスも含める。 */
         fun preview(number: Int, includeNg: Boolean = false): ReplyPreviewPostUiModel? {
             if (!includeNg && number in ngPostNumbers) return null
             return previewByNumber.getOrPut(number) {
-                posts.getOrNull(number - 1)?.toReplyPreview(number, defaultName)
+                // 通常レスと同じ表示用逆引きマップからNG除外済みの返信数を取得する。
+                posts.getOrNull(number - 1)?.toReplyPreview(
+                    number = number,
+                    defaultName = defaultName,
+                    replyCount = visibleReplySourceMap[number]?.size ?: 0,
+                )
                     ?: return null
             }
         }
@@ -199,6 +205,7 @@ internal object ThreadReplyPreviewTransformer {
     private fun ThreadPostUiModel.toReplyPreview(
         number: Int,
         defaultName: String,
+        replyCount: Int,
     ): ReplyPreviewPostUiModel {
         val images = extractImageUrls(body.content)
         val previewBody = splitContentLines(body.content).mapNotNull { line ->
@@ -218,6 +225,7 @@ internal object ThreadReplyPreviewTransformer {
             id = header.id,
             body = previewBody,
             imageUrls = images,
+            replyCount = replyCount,
         )
     }
 

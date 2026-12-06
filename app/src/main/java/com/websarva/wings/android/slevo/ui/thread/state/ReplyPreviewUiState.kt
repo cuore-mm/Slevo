@@ -1,12 +1,13 @@
 package com.websarva.wings.android.slevo.ui.thread.state
 
-/** 返信プレビュー一件の表示に必要なレス情報を表す。 */
+/** 返信プレビュー一件のレス情報と、表示可能な返信元の件数を表す。 */
 data class ReplyPreviewPostUiModel(
     val postNumber: Int,
     val name: String,
     val id: String,
     val body: String,
     val imageUrls: List<String>,
+    val replyCount: Int = 0,
 )
 
 /** 返信先候補が取得状態のどれに該当するかを表す。 */

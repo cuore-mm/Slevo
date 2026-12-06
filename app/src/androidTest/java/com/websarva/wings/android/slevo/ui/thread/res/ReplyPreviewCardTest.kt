@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -41,6 +42,7 @@ import com.websarva.wings.android.slevo.ui.common.transition.ImageReplyPreviewTy
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
+import com.websarva.wings.android.slevo.ui.theme.replyCountColor
 import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -393,6 +395,64 @@ class ReplyPreviewCardTest {
         assertEquals(lineHeightEm.em, headerStyle.lineHeight)
         assertEquals(lineHeightEm.em, bodyStyle.lineHeight)
         assertEquals(FontWeight.Normal, headerStyle.fontWeight)
+    }
+
+    /** 両プレビューの返信数を薄い色で表示し、番号に専用のタップ操作を追加しない。 */
+    @Test
+    fun previewReplyCountsUseSubtleColorsAndKeepExistingActions() {
+        // --- 件数付き返信元と、開閉できるNG返信先 ---
+        val hidden = mutableStateOf(true)
+        val opened = mutableListOf<Int>()
+        composeRule.setContent {
+            SlevoTheme {
+                Column {
+                    Text("返信数の色見本", color = replyCountColor(3))
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(1, "名前", "id", "返信元", emptyList(), 3),
+                        previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                        onOpenPost = { opened += 1 },
+                    )
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(2, "名前", "id", "返信先", emptyList(), 3),
+                        previewType = ImageReplyPreviewType.REPLY_TARGET,
+                        isNgHidden = hidden.value,
+                        onReveal = { hidden.value = false },
+                        onHide = { hidden.value = true },
+                        onOpenPost = { opened += 2 },
+                    )
+                    PreviewCardHarness(
+                        post = ReplyPreviewPostUiModel(3, "", "", "返信なし", emptyList()),
+                        previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                        onOpenPost = {},
+                    )
+                }
+            }
+        }
+
+        // --- 表示・色・独立したクリック操作がないこと ---
+        val color = textLayoutResult("返信数の色見本").layoutInput.style.color.copy(alpha = 0.8f)
+        val sourceText = "1 (3)  名前  ID:id"
+        val sourceStyle = textLayoutResult(sourceText).layoutInput.text.spanStyles.single().item
+        assertEquals(color, sourceStyle.color)
+        assertEquals(color, textLayoutResult("2 (3)").layoutInput.style.color)
+        composeRule.onNodeWithText("3", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("3 (0)", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("reply-preview-metadata-1", useUnmergedTree = true)
+            .assertHasNoClickAction()
+        val targetNumber = composeRule.onNodeWithTag("reply-preview-number-2", useUnmergedTree = true)
+        targetNumber.assertHasNoClickAction()
+        val numberLeft = targetNumber.fetchSemanticsNode().boundsInRoot.left
+
+        // --- 開示後も番号と件数を固定し、カードの操作を維持 ---
+        composeRule.runOnIdle { hidden.value = false }
+        composeRule.onAllNodesWithTag("reply-preview-number-2", useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeRule.onNodeWithText("2 (3)", useUnmergedTree = true).assertExists()
+        assertEquals(numberLeft, targetNumber.fetchSemanticsNode().boundsInRoot.left, 0.5f)
+        composeRule.onNodeWithTag("reply-preview-metadata-1", useUnmergedTree = true)
+            .performTouchInput { click() }
+        targetNumber.performTouchInput { click() }
+        assertEquals(listOf(1, 2), opened)
     }
 
     /** 画像のみのプレビューはヘッダーとサムネイルだけを配置する。 */

@@ -54,6 +54,7 @@ import com.websarva.wings.android.slevo.ui.common.ImageThumbnail
 import com.websarva.wings.android.slevo.ui.common.transition.ImageReplyPreviewType
 import com.websarva.wings.android.slevo.ui.common.transition.ImageSharedTransitionKeyFactory
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
+import com.websarva.wings.android.slevo.ui.theme.replyCountColor
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewFooterUiState
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
@@ -64,6 +65,7 @@ import com.websarva.wings.android.slevo.ui.util.ImageLoadProgressState
 
 private val REPLY_PREVIEW_CONTENT_HORIZONTAL_PADDING = 12.dp
 private val REPLY_PREVIEW_CONTENT_VERTICAL_PADDING = 8.dp
+private const val REPLY_PREVIEW_COUNT_ALPHA = 0.8f
 
 /** 返信先の投稿と未取得範囲を状態に応じてカード内に表示する。 */
 @Composable
@@ -289,18 +291,29 @@ private fun ReplyTargetAnimatedHeader(
     onHide: (() -> Unit)?,
     onReveal: (() -> Unit)?,
 ) {
+    // --- Fixed number and reply count ---
+    val numberColor = if (post.replyCount > 0) {
+        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_COUNT_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(
         modifier = Modifier.fillMaxWidth().testTag("reply-preview-header-${post.postNumber}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = post.postNumber.toString(),
+            text = if (post.replyCount > 0) {
+                "${post.postNumber} (${post.replyCount})"
+            } else {
+                post.postNumber.toString()
+            },
             modifier = Modifier.testTag("reply-preview-number-${post.postNumber}"),
             fontSize = headerTextSize,
             fontWeight = FontWeight.Medium,
             lineHeight = lineHeightEm.em,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = numberColor,
         )
+        // --- NG disclosure header ---
         AnimatedContent(
             targetState = isNgHidden,
             modifier = Modifier.weight(1f),
@@ -352,9 +365,15 @@ private fun ReplyPreviewCardPostHeader(
     onHide: (() -> Unit)?,
 ) {
     // --- Metadata mapping ---
+    val numberColor = if (post.replyCount > 0) {
+        replyCountColor(post.replyCount).copy(alpha = REPLY_PREVIEW_COUNT_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val header = buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) {
+        withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = numberColor)) {
             append(post.postNumber.toString())
+            if (post.replyCount > 0) append(" (${post.replyCount})")
         }
         if (post.name.isNotBlank()) append("  ${post.name}")
         if (post.id.isNotBlank()) append("  ID:${post.id}")
