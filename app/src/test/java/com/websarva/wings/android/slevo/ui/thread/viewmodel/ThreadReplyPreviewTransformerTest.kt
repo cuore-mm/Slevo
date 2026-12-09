@@ -1,6 +1,7 @@
 package com.websarva.wings.android.slevo.ui.thread.viewmodel
 
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.ui.thread.state.PostBodySegment
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
@@ -14,6 +15,42 @@ import org.robolectric.RobolectricTestRunner
 /** [ThreadReplyPreviewTransformer] の返信先・返信元選択とプレビュー整形を検証するテスト。 */
 @RunWith(RobolectricTestRunner::class)
 class ThreadReplyPreviewTransformerTest {
+    /** 返信先と返信元の設定を独立して適用し、返信先OFFでは元本文を保持する。 */
+    @Test
+    fun previewSettingsIndependentlyControlSourceAndTarget() {
+        val content = "前文\n>>1\n後文"
+        val posts = listOf(
+            post("target", "id1", "返信先"),
+            post("host", "id2", content),
+            post("source", "id3", ">>2 返信元"),
+        )
+        val replyMap = mapOf(2 to listOf(3))
+        fun derive(settings: ReplyPreviewSettings) = ThreadReplyPreviewTransformer.derive(
+            posts = posts,
+            visibleReplySourceMap = replyMap,
+            ngPostNumbers = emptySet(),
+            defaultName = "",
+            settings = settings,
+        )
+
+        // --- 両方ONと、それぞれ一方だけON ---
+        val both = derive(ReplyPreviewSettings()).getValue(2)
+        assertEquals(1, both.replyTargets.size)
+        assertEquals(listOf(3), both.replySourceNumbers)
+        val sourceOnly = derive(ReplyPreviewSettings(showReplyTarget = false)).getValue(2)
+        assertTrue(sourceOnly.replyTargets.isEmpty())
+        assertEquals(listOf(3), sourceOnly.replySourceNumbers)
+        assertEquals(listOf(PostBodySegment.TextRange(0, content.length)), sourceOnly.bodySegments)
+        val targetOnly = derive(ReplyPreviewSettings(showReplySource = false)).getValue(2)
+        assertEquals(1, targetOnly.replyTargets.size)
+        assertTrue(targetOnly.replySourcePreviews.isEmpty())
+        assertTrue(targetOnly.replySourceNumbers.isEmpty())
+
+        // 両方OFFなら元の本文描画へフォールバックする。
+        assertTrue(derive(ReplyPreviewSettings(false, false)).isEmpty())
+        assertEquals(mapOf(2 to listOf(3)), replyMap)
+    }
+
     /** 返信元・返信先のID集計はNGレスを含み、通常レスと同じ投稿順を使う。 */
     @Test
     fun derivesIdPositionAndTotalForSourceAndNgTargetPreviews() {

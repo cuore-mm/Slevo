@@ -18,6 +18,7 @@ import com.websarva.wings.android.slevo.data.repository.NgRepository
 import com.websarva.wings.android.slevo.data.repository.PostHistoryRepository
 import com.websarva.wings.android.slevo.data.repository.PendingOwnPostRepository
 import com.websarva.wings.android.slevo.data.repository.SettingsRepository
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.repository.TabsRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadHistoryRepository
@@ -646,7 +647,8 @@ class ThreadRouteViewModel @Inject constructor(
             textSettingsFlow,
             settingsRepository.observeIsThreadMinimapScrollbarEnabled(),
             settingsRepository.observeGestureSettings(),
-        ) { textSettings, showMinimap, gestureSettings ->
+            settingsRepository.observeReplyPreviewSettings(),
+        ) { textSettings, showMinimap, gestureSettings, replyPreviewSettings ->
             ThreadRouteSettingsState(
                 textScale = textSettings.textScale,
                 isIndividualTextScale = textSettings.isIndividualTextScale,
@@ -655,6 +657,7 @@ class ThreadRouteViewModel @Inject constructor(
                 lineHeight = textSettings.lineHeight,
                 showMinimapScrollbar = showMinimap,
                 gestureSettings = gestureSettings,
+                replyPreviewSettings = replyPreviewSettings,
             )
         }
         val tabFlow =
@@ -1080,13 +1083,16 @@ class ThreadRouteViewModel @Inject constructor(
                 ngPostNumbers = ngPostNumbers,
             )
         }
-        val replyPreviewByPostNumber = if (posts != null && session.sortType == ThreadSortType.NUMBER) {
+        val replyPreviewByPostNumber = if (posts != null && session.sortType == ThreadSortType.NUMBER &&
+            (settings.replyPreviewSettings.showReplyTarget || settings.replyPreviewSettings.showReplySource)
+        ) {
             replyPreviewsFor(
                 tabKey = tab.id.value,
                 posts = posts,
                 visibleReplySourceMap = visibleReplySourceMap,
                 ngPostNumbers = ngPostNumbers,
                 defaultName = content.boardInfo.noname,
+                settings = settings.replyPreviewSettings,
             )
         } else emptyMap()
         // --- Popup and list-row derivation ---
@@ -1305,12 +1311,14 @@ class ThreadRouteViewModel @Inject constructor(
         visibleReplySourceMap: Map<Int, List<Int>>,
         ngPostNumbers: Set<Int>,
         defaultName: String,
+        settings: ReplyPreviewSettings,
     ): Map<Int, PostReplyPreviewUiState> =
         synchronized(replyPreviewCache) {
             val cached = replyPreviewCache[tabKey]
             if (cached != null && cached.posts === posts &&
                 cached.replySourceMap == visibleReplySourceMap &&
-                cached.ngPostNumbers == ngPostNumbers && cached.defaultName == defaultName
+                cached.ngPostNumbers == ngPostNumbers && cached.defaultName == defaultName &&
+                cached.settings == settings
             ) {
                 return@synchronized cached.previews
             }
@@ -1319,12 +1327,14 @@ class ThreadRouteViewModel @Inject constructor(
                 visibleReplySourceMap = visibleReplySourceMap,
                 ngPostNumbers = ngPostNumbers,
                 defaultName = defaultName,
+                settings = settings,
             )
             replyPreviewCache[tabKey] = ReplyPreviewCache(
                 posts = posts,
                 replySourceMap = visibleReplySourceMap,
                 ngPostNumbers = ngPostNumbers,
                 defaultName = defaultName,
+                settings = settings,
                 previews = previews,
             )
             previews
@@ -1352,6 +1362,7 @@ private data class ReplyPreviewCache(
     val replySourceMap: Map<Int, List<Int>>,
     val ngPostNumbers: Set<Int>,
     val defaultName: String,
+    val settings: ReplyPreviewSettings,
     val previews: Map<Int, PostReplyPreviewUiState>,
 )
 
@@ -1445,6 +1456,7 @@ private data class ThreadRouteSettingsState(
     val lineHeight: Float,
     val showMinimapScrollbar: Boolean,
     val gestureSettings: com.websarva.wings.android.slevo.data.model.GestureSettings,
+    val replyPreviewSettings: ReplyPreviewSettings,
 )
 
 /**

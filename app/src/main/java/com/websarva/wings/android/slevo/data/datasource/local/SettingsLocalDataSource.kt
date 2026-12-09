@@ -3,6 +3,7 @@ package com.websarva.wings.android.slevo.data.datasource.local
 import com.websarva.wings.android.slevo.data.model.GestureAction
 import com.websarva.wings.android.slevo.data.model.GestureDirection
 import com.websarva.wings.android.slevo.data.model.GestureSettings
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
@@ -27,6 +28,15 @@ interface SettingsLocalDataSource {
 
     /** スレッド画面のミニマップ付きスクロールバーを表示するかを保存する */
     suspend fun setThreadMinimapScrollbarEnabled(enabled: Boolean)
+
+    /** 返信先・返信元プレビューの表示設定を監視する。 */
+    fun observeReplyPreviewSettings(): Flow<ReplyPreviewSettings>
+
+    /** 返信先プレビューの表示設定を保存する。 */
+    suspend fun setReplyTargetPreviewEnabled(enabled: Boolean)
+
+    /** 返信元プレビューの表示設定を保存する。 */
+    suspend fun setReplySourcePreviewEnabled(enabled: Boolean)
 
     /** レス表示の文字倍率を監視する */
     fun observeTextScale(): Flow<Float>

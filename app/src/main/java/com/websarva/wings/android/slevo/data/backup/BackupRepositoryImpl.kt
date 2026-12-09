@@ -185,6 +185,7 @@ class BackupRepositoryImpl @Inject constructor(
                     lineHeight = settingsDataSource.observeLineHeight().first(),
                     isRedirect5chNetToIoEnabled = settingsDataSource.getIsRedirect5chNetToIoEnabled(),
                     gestureSettings = settingsDataSource.observeGestureSettings().first(),
+                    replyPreviewSettings = settingsDataSource.observeReplyPreviewSettings().first(),
                 )
             } catch (e: Exception) {
                 return BackupExportResult.Failure("Settings JSON failed: ${e.message}")

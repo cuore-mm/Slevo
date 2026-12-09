@@ -20,6 +20,8 @@ data class BackupSettingsJson(
     val lineHeight: Float,
     val isRedirect5chNetToIoEnabled: Boolean,
     val gestureSettings: BackupGestureSettings,
+    val isReplyTargetPreviewEnabled: Boolean = true,
+    val isReplySourcePreviewEnabled: Boolean = true,
 )
 
 /**

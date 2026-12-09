@@ -9,6 +9,7 @@ import com.websarva.wings.android.slevo.data.backup.model.BackupCookiesJson
 import com.websarva.wings.android.slevo.data.model.GestureAction
 import com.websarva.wings.android.slevo.data.model.GestureDirection
 import com.websarva.wings.android.slevo.data.model.GestureSettings
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.model.ThemeMode
 import com.websarva.wings.android.slevo.data.model.TextDisplaySettingsConstraints
 import okhttp3.Cookie
@@ -50,6 +51,7 @@ class BackupDataMapperTest {
             lineHeight = TextDisplaySettingsConstraints.DEFAULT_LINE_HEIGHT,
             isRedirect5chNetToIoEnabled = true,
             gestureSettings = gesture,
+            replyPreviewSettings = ReplyPreviewSettings(showReplyTarget = false, showReplySource = true),
         )
         val adapter = moshi.adapter<BackupSettingsJson>()
         val jsonStr = adapter.toJson(json)
@@ -59,6 +61,16 @@ class BackupDataMapperTest {
         assertTrue(jsonStr.contains("\"themeMode\":\"dark\""))
         assertTrue(jsonStr.contains("\"isTreeSort\":false"))
         assertTrue(jsonStr.contains("\"isThreadMinimapScrollbarEnabled\":true"))
+        assertTrue(jsonStr.contains("\"isReplyTargetPreviewEnabled\":false"))
+        assertTrue(jsonStr.contains("\"isReplySourcePreviewEnabled\":true"))
+        assertEquals(false, adapter.fromJson(jsonStr)?.isReplyTargetPreviewEnabled)
+        assertEquals(true, adapter.fromJson(jsonStr)?.isReplySourcePreviewEnabled)
+        // 旧バックアップにフィールドがない場合は両方ONを補完する。
+        val legacyJson = jsonStr
+            .replace(",\"isReplyTargetPreviewEnabled\":false", "")
+            .replace(",\"isReplySourcePreviewEnabled\":true", "")
+        assertEquals(true, adapter.fromJson(legacyJson)?.isReplyTargetPreviewEnabled)
+        assertEquals(true, adapter.fromJson(legacyJson)?.isReplySourcePreviewEnabled)
         assertTrue(jsonStr.contains("\"textScale\":1.5"))
         assertTrue(jsonStr.contains("\"isIndividualTextScale\":false"))
         assertTrue(

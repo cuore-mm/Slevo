@@ -9,6 +9,7 @@ import com.websarva.wings.android.slevo.data.datasource.local.entity.NgEntity
 import com.websarva.wings.android.slevo.data.datasource.local.entity.ThreadReadState
 import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.data.model.NgType
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.model.ThreadDate
 import com.websarva.wings.android.slevo.data.model.ThreadId
 import com.websarva.wings.android.slevo.data.repository.BoardRepository
@@ -31,6 +32,7 @@ import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostGroup
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
 import com.websarva.wings.android.slevo.ui.thread.state.PopupContentType
+import com.websarva.wings.android.slevo.ui.thread.state.PostBodySegment
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
 import io.mockk.coEvery
@@ -67,6 +69,58 @@ class ThreadRouteViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    /** 設定変更を再取得なしに表示中の返信プレビューへ反映する。 */
+    @Test
+    fun replyPreviewSettingsUpdateOpenThreadWithoutReload() = runTest {
+        // --- 読み込み済みスレッドと設定フロー ---
+        val threadId = ThreadId.of("example.com", "test", "111")
+        val posts = listOf(
+            threadPost(1, "返信先"),
+            threadPost(2, ">>1\n本文"),
+            threadPost(3, ">>2 返信元"),
+        )
+        val dependencies = mockDependencies(
+            tabs = listOf(threadTab(threadId, "title")),
+            selectedTabKey = threadId.value,
+            loadResults = listOf(contentLoadResult(posts)),
+        )
+        val settings = MutableStateFlow(ReplyPreviewSettings())
+        every { dependencies.settingsRepository.observeReplyPreviewSettings() } returns settings
+        val viewModel = dependencies.createViewModel()
+        val uiState = viewModel.uiStateFor(threadId.value)
+        backgroundScope.launch { uiState.collect {} }
+        advanceUntilIdle()
+
+        // --- 返信先OFFでも返信元と元の安価本文を保持 ---
+        val both = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertEquals(1, both.replyTargets.size)
+        assertEquals(listOf(3), both.replySourceNumbers)
+        settings.value = ReplyPreviewSettings(showReplyTarget = false)
+        advanceUntilIdle()
+        val sourceOnly = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertTrue(sourceOnly.replyTargets.isEmpty())
+        assertEquals(listOf(PostBodySegment.TextRange(0, posts[1].body.content.length)), sourceOnly.bodySegments)
+        assertEquals(listOf(3), sourceOnly.replySourceNumbers)
+
+        // --- 返信元OFF、両方OFF、再有効化 ---
+        settings.value = ReplyPreviewSettings(showReplySource = false)
+        advanceUntilIdle()
+        val targetOnly = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertEquals(1, targetOnly.replyTargets.size)
+        assertTrue(targetOnly.replySourcePreviews.isEmpty())
+        assertEquals(listOf(3), uiState.value.visibleReplySourceMap[2])
+        settings.value = ReplyPreviewSettings(false, false)
+        advanceUntilIdle()
+        assertTrue(uiState.value.replyPreviewByPostNumber.isEmpty())
+        settings.value = ReplyPreviewSettings()
+        advanceUntilIdle()
+        assertEquals(1, uiState.value.replyPreviewByPostNumber.getValue(2).replyTargets.size)
+        assertEquals(listOf(3), uiState.value.replyPreviewByPostNumber.getValue(2).replySourceNumbers)
+        coVerify(exactly = 1) {
+            dependencies.threadContentLoadUseCase.load(any(), "111", any(), any(), any(), any())
+        }
+    }
 
     /** 既知のレス境界を優先し、未取得時にはタブの件数へフォールバックする。 */
     @Test
@@ -1025,6 +1079,8 @@ class ThreadRouteViewModelTest {
         every { settingsRepository.observeBodyTextScale() } returns flowOf(1f)
         every { settingsRepository.observeLineHeight() } returns flowOf(1f)
         every { settingsRepository.observeIsThreadMinimapScrollbarEnabled() } returns flowOf(true)
+        every { settingsRepository.observeReplyPreviewSettings() } returns
+            flowOf(com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings())
         every { settingsRepository.observeGestureSettings() } returns flowOf(com.websarva.wings.android.slevo.data.model.GestureSettings.DEFAULT)
         every { settingsRepository.observeIsTreeSort() } returns flowOf(false)
 

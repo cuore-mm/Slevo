@@ -2,6 +2,7 @@ package com.websarva.wings.android.slevo.ui.thread.viewmodel
 
 import androidx.core.text.HtmlCompat
 import com.websarva.wings.android.slevo.data.util.ReplyAnchorParser
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.ui.thread.state.PostReplyPreviewUiState
 import com.websarva.wings.android.slevo.ui.thread.state.PostBodySegment
 import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
@@ -24,7 +25,10 @@ internal object ThreadReplyPreviewTransformer {
         visibleReplySourceMap: Map<Int, List<Int>>,
         ngPostNumbers: Set<Int>,
         defaultName: String,
+        settings: ReplyPreviewSettings = ReplyPreviewSettings(),
     ): Map<Int, PostReplyPreviewUiState> {
+        // 両方が無効なら本文を分割せず、プレビューも生成しない。
+        if (!settings.showReplyTarget && !settings.showReplySource) return emptyMap()
         val previewByNumber = mutableMapOf<Int, ReplyPreviewPostUiModel>()
         val replySourcePreviewByHost = mutableMapOf<Pair<Int, Int>, ReplyPreviewPostUiModel>()
         // 通常レスと同じ投稿順・NG適用前の集計を用いる。
@@ -58,7 +62,7 @@ internal object ThreadReplyPreviewTransformer {
         // --- Reply-target selection and source candidate normalization ---
         return posts.mapIndexedNotNull { index, post ->
             val postNumber = index + 1
-            val contentLines = splitContentLines(post.body.content)
+            val contentLines = if (settings.showReplyTarget) splitContentLines(post.body.content) else emptyList()
             val anchorOnlyLines = contentLines.mapNotNull { contentLine ->
                 val tokens = contentLine.text.takeIf(::isAnchorOnlyLine)?.let(ReplyAnchorParser::parseAnchors)
                     ?: return@mapNotNull null
@@ -113,12 +117,16 @@ internal object ThreadReplyPreviewTransformer {
                 )
             }
 
-            val replyNumbers = visibleReplySourceMap[postNumber].orEmpty()
-                .asSequence()
-                .filter { it in 1..posts.size && it !in ngPostNumbers }
-                .distinct()
-                .sorted()
-                .toList()
+            val replyNumbers = if (settings.showReplySource) {
+                visibleReplySourceMap[postNumber].orEmpty()
+                    .asSequence()
+                    .filter { it in 1..posts.size && it !in ngPostNumbers }
+                    .distinct()
+                    .sorted()
+                    .toList()
+            } else {
+                emptyList()
+            }
             val replyPreviews = replyNumbers.take(MAX_REPLY_PREVIEWS)
                 .mapNotNull { number -> replySourcePreview(number, postNumber) }
             // --- Original-offset body segments and immutable row state ---
