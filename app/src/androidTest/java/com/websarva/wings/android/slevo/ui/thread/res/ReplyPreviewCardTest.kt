@@ -395,7 +395,7 @@ class ReplyPreviewCardTest {
         assertTrue(layout.isLineEllipsized(2))
     }
 
-    /** ヘッダーと本文へ別々の文字・行高設定を反映し、数字始まりの通常体ヘッダーを描画する。 */
+    /** ヘッダーと本文へ別々の文字・行高設定を反映する。 */
     @Test
     fun headerAndBodyUseIndependentTextScalesWithNormalHeaderWeight() {
         val headerScale = 1.2f
@@ -422,7 +422,88 @@ class ReplyPreviewCardTest {
         assertEquals(baselineSize * bodyScale * 0.9f, bodyStyle.fontSize.value, 0.01f)
         assertEquals(lineHeightEm.em, headerStyle.lineHeight)
         assertEquals(lineHeightEm.em, bodyStyle.lineHeight)
-        assertEquals(FontWeight.Normal, headerStyle.fontWeight)
+        assertEquals(FontWeight.Medium, headerStyle.fontWeight)
+    }
+
+    /** 返信先番号を折り返したメタデータの1行目にそろえ、開示操作も維持する。 */
+    @Test
+    fun targetNumberAlignsWithFirstMetadataLine() {
+        // --- 複数行の名前と開示ボタンの有無 ---
+        val longName = "長い投稿者名".repeat(8)
+        val name = mutableStateOf(longName)
+        val hasAction = mutableStateOf(false)
+        val hidden = mutableStateOf(false)
+        composeRule.setContent {
+            PreviewCardHarness(
+                post = ReplyPreviewPostUiModel(606, name.value, "sample", "本文", emptyList(), 1),
+                previewType = ImageReplyPreviewType.REPLY_TARGET,
+                isNgHidden = hidden.value,
+                onReveal = if (hasAction.value) ({ hidden.value = false }) else null,
+                onHide = if (hasAction.value) ({ hidden.value = true }) else null,
+                onOpenPost = {},
+            )
+        }
+
+        // --- 番号とメタデータの1行目のベースライン ---
+        fun assertAligned(expectedName: String, multiline: Boolean) {
+            val metadataText = "$expectedName  ID:sample"
+            val metadataLayout = textLayoutResult(metadataText)
+            assertEquals(multiline, metadataLayout.lineCount > 1)
+            if (multiline) {
+                assertEquals(metadataLayout.getLineLeft(0), metadataLayout.getLineLeft(1), 1f)
+            }
+            val numberTop = composeRule.onNodeWithTag("reply-preview-number-606", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.top
+            val metadataTop = composeRule.onNodeWithTag("reply-preview-metadata-606", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.top
+            assertEquals(
+                numberTop + textLayoutResult("606 (1)").firstBaseline,
+                metadataTop + metadataLayout.firstBaseline,
+                1f,
+            )
+        }
+        assertAligned(longName, multiline = true)
+        composeRule.runOnIdle { hasAction.value = true }
+        assertAligned(longName, multiline = true)
+        composeRule.runOnIdle { name.value = "名前" }
+        assertAligned("名前", multiline = false)
+
+        // --- NG非表示と開示 ---
+        composeRule.onNodeWithTag("reply-target-disclosure-button-606", useUnmergedTree = true)
+            .performClick()
+        composeRule.onNodeWithText("NGで非表示", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("reply-target-disclosure-button-606", useUnmergedTree = true)
+            .performClick()
+        assertAligned("名前", multiline = false)
+    }
+
+    /** 返信元の番号と折り返し後のメタデータを、1行目に合わせて配置する。 */
+    @Test
+    fun sourceMetadataWrapsAtFirstLineStart() {
+        val name = "長い投稿者名".repeat(8)
+        val metadata = "$name  ID:sample"
+        composeRule.setContent {
+            PreviewCardHarness(
+                post = ReplyPreviewPostUiModel(846, name, "sample", "本文", emptyList(), 1),
+                previewType = ImageReplyPreviewType.REPLY_SOURCE,
+                onOpenPost = {},
+            )
+        }
+
+        // 2行目は番号の下ではなく、1行目の名前と同じ位置から始まる。
+        val layout = textLayoutResult(metadata)
+        assertTrue(layout.lineCount > 1)
+        assertEquals(layout.getLineLeft(0), layout.getLineLeft(1), 1f)
+        val numberBounds = composeRule.onNodeWithTag("reply-preview-number-846", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val metadataBounds = composeRule.onNodeWithTag("reply-preview-metadata-846", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(metadataBounds.left > numberBounds.right)
+        assertEquals(
+            numberBounds.top + textLayoutResult("846 (1)").firstBaseline,
+            metadataBounds.top + layout.firstBaseline,
+            1f,
+        )
     }
 
     /** 両プレビューの返信数を薄い色で表示し、番号に専用のタップ操作を追加しない。 */
@@ -459,9 +540,7 @@ class ReplyPreviewCardTest {
 
         // --- 表示・色・独立したクリック操作がないこと ---
         val color = textLayoutResult("返信数の色見本").layoutInput.style.color.copy(alpha = 0.8f)
-        val sourceText = "1 (3)  名前  ID:id"
-        val sourceStyle = textLayoutResult(sourceText).layoutInput.text.spanStyles.single().item
-        assertEquals(color, sourceStyle.color)
+        assertEquals(color, textLayoutResult("1 (3)").layoutInput.style.color)
         assertEquals(color, textLayoutResult("2 (3)").layoutInput.style.color)
         composeRule.onNodeWithText("3", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("3 (0)", useUnmergedTree = true).assertDoesNotExist()
@@ -525,18 +604,18 @@ class ReplyPreviewCardTest {
 
         // --- 返信元のID色と件数、単独・空ID ---
         val color = textLayoutResult("ID色の見本").layoutInput.style.color.copy(alpha = 0.8f)
-        val sourceText = "1  名前  ID:shared (2/3)"
+        val sourceText = "名前  ID:shared (2/3)"
         assertEquals(color, textLayoutResult(sourceText).layoutInput.text.spanStyles.last().item.color)
-        composeRule.onNodeWithText("3  名前  ID:unique", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("4  名前", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("  名前  ID:shared (3/3)", useUnmergedTree = true)
+        composeRule.onNodeWithText("名前  ID:unique", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("名前", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("名前  ID:shared (3/3)", useUnmergedTree = true)
             .assertDoesNotExist()
         composeRule.onNodeWithTag("reply-preview-metadata-1", useUnmergedTree = true)
             .assertHasNoClickAction()
 
         // --- NG開示後のID情報と色 ---
         composeRule.runOnIdle { hidden.value = false }
-        val targetText = "  名前  ID:shared (3/3)"
+        val targetText = "名前  ID:shared (3/3)"
         assertEquals(color, textLayoutResult(targetText).layoutInput.text.spanStyles.single().item.color)
         composeRule.onNodeWithTag("reply-preview-metadata-2", useUnmergedTree = true)
             .assertHasNoClickAction()
@@ -560,7 +639,8 @@ class ReplyPreviewCardTest {
             )
         }
 
-        composeRule.onNodeWithText("13  ID:sample-id").assertExists()
+        composeRule.onNodeWithText("13", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("ID:sample-id", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithContentDescription("レス13の画像1枚中1枚目、ほか0枚を表示").assertExists()
     }
 

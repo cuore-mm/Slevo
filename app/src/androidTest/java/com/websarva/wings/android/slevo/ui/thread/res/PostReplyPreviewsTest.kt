@@ -91,7 +91,8 @@ class PostReplyPreviewsTest {
         // --- Visible previews and actions ---
         composeRule.onNodeWithText("返信").assertDoesNotExist()
         composeRule.onNodeWithText("返信 3件").assertDoesNotExist()
-        composeRule.onNodeWithText("2  name2  ID:id2").assertExists()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("name2  ID:id2", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("body2").assertExists()
         composeRule.onNodeWithText("body4").assertExists()
         composeRule.onNodeWithText("body6").assertExists()

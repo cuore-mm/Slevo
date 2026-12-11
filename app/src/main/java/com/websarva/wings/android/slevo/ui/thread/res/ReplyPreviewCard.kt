@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -320,6 +321,7 @@ private fun ReplyTargetAnimatedHeader(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val idTextColor = replyPreviewIdColor(post.idTotal)
+    val metadataSpacing = with(LocalDensity.current) { (headerTextSize * 0.5f).toDp() }
     Row(
         modifier = Modifier.fillMaxWidth().testTag("reply-preview-header-${post.postNumber}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -330,7 +332,9 @@ private fun ReplyTargetAnimatedHeader(
             } else {
                 post.postNumber.toString()
             },
-            modifier = Modifier.testTag("reply-preview-number-${post.postNumber}"),
+            modifier = Modifier
+                .alignByBaseline()
+                .testTag("reply-preview-number-${post.postNumber}"),
             fontSize = headerTextSize,
             fontWeight = FontWeight.Medium,
             lineHeight = lineHeightEm.em,
@@ -339,7 +343,8 @@ private fun ReplyTargetAnimatedHeader(
         // --- NG disclosure header ---
         AnimatedContent(
             targetState = isNgHidden,
-            modifier = Modifier.weight(1f),
+            // 折り返したメタデータの1行目と番号のベースラインをそろえる。
+            modifier = Modifier.weight(1f).alignByBaseline(),
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "ngReplyHeader",
         ) { hidden ->
@@ -359,6 +364,9 @@ private fun ReplyTargetAnimatedHeader(
                 } else {
                     // 表示中だけ名前とIDを組み立て、元の順序と区切りを保つ。
                     val metadata = buildReplyPreviewMetadata(post, idTextColor)
+                    if (metadata.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(metadataSpacing))
+                    }
                     Text(
                         text = metadata,
                         modifier = Modifier.weight(1f)
@@ -376,7 +384,7 @@ private fun ReplyTargetAnimatedHeader(
     }
 }
 
-/** 番号・名前・IDと開示操作を既存の一行ヘッダーに表示する。 */
+/** 番号・名前・IDと開示操作を配置し、メタデータを番号の右側で折り返す。 */
 @Composable
 private fun ReplyPreviewCardPostHeader(
     post: ReplyPreviewPostUiModel,
@@ -391,13 +399,8 @@ private fun ReplyPreviewCardPostHeader(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val idTextColor = replyPreviewIdColor(post.idTotal)
-    val header = buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = numberColor)) {
-            append(post.postNumber.toString())
-            if (post.replyCount > 0) append(" (${post.replyCount})")
-        }
-        append(buildReplyPreviewMetadata(post, idTextColor))
-    }
+    val metadata = buildReplyPreviewMetadata(post, idTextColor)
+    val metadataSpacing = with(LocalDensity.current) { (headerTextSize * 0.5f).toDp() }
     // --- Existing header layout ---
     Row(
         modifier = Modifier
@@ -406,9 +409,27 @@ private fun ReplyPreviewCardPostHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = header,
+            text = if (post.replyCount > 0) {
+                "${post.postNumber} (${post.replyCount})"
+            } else {
+                post.postNumber.toString()
+            },
+            modifier = Modifier
+                .alignByBaseline()
+                .testTag("reply-preview-number-${post.postNumber}"),
+            fontSize = headerTextSize,
+            fontWeight = FontWeight.Medium,
+            lineHeight = lineHeightEm.em,
+            color = numberColor,
+        )
+        if (metadata.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(metadataSpacing))
+        }
+        Text(
+            text = metadata,
             modifier = Modifier
                 .weight(1f)
+                .alignByBaseline()
                 .testTag("reply-preview-metadata-${post.postNumber}"),
             fontSize = headerTextSize,
             fontWeight = FontWeight.Normal,
@@ -433,9 +454,9 @@ private fun replyPreviewIdColor(idTotal: Int): Color =
 /** 名前とIDを連結し、同一IDが複数ある場合は通番・総数と色を付ける。 */
 private fun buildReplyPreviewMetadata(post: ReplyPreviewPostUiModel, idTextColor: Color): AnnotatedString =
     buildAnnotatedString {
-        if (post.name.isNotBlank()) append("  ${post.name}")
+        if (post.name.isNotBlank()) append(post.name)
         if (post.id.isNotBlank()) {
-            append("  ")
+            if (post.name.isNotBlank()) append("  ")
             if (post.idTotal > 1) {
                 withStyle(SpanStyle(color = idTextColor)) {
                     append("ID:${post.id} (${post.idIndex}/${post.idTotal})")
