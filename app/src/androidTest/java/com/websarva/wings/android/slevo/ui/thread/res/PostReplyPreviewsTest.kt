@@ -49,7 +49,10 @@ class PostReplyPreviewsTest {
         var state by mutableStateOf(
             PostReplyPreviewUiState(
                 replySourcePreviews = listOf(2, 4, 6).map { number ->
-                    ReplyPreviewPostUiModel(number, "name$number", "id$number", "body$number", emptyList())
+                    ReplyPreviewPostUiModel(
+                        number, "name$number", "id$number", "body$number", emptyList(),
+                        isMyPost = number == 2,
+                    )
                 },
                 replySourceNumbers = sourceNumbers,
             ),
@@ -117,6 +120,9 @@ class PostReplyPreviewsTest {
         val railX = (1f * composeRule.density.density).toInt()
         val railInset = (8f * composeRule.density.density).toInt()
         assertTrue(firstPixels[railX, 0] != firstPixels[railX, railInset])
+        val normalPixels = composeRule.onNodeWithTag("reply-preview-source-rail-4")
+            .captureToImage().toPixelMap()
+        assertTrue(firstPixels[railX, railInset] != normalPixels[railX, railInset])
         // 全件表示の左端にはレスと異なり縦線を描かない。
         val footerMiddle = footerPixels.height / 2
         assertEquals(footerPixels[railX, footerMiddle], footerPixels[railInset, footerMiddle])
@@ -147,6 +153,13 @@ class PostReplyPreviewsTest {
 
         assertEquals(listOf(sourceNumbers, sourceNumbers), openedLists)
         assertEquals(listOf(2, 2), openedPosts)
+
+        // 自分の投稿状態が変わると縦線の色も通常色に戻る。
+        composeRule.runOnIdle {
+            state = state.copy(replySourcePreviews = state.replySourcePreviews.map { it.copy(isMyPost = false) })
+        }
+        val updatedPixels = sourceRail.captureToImage().toPixelMap()
+        assertEquals(normalPixels[railX, railInset], updatedPixels[railX, railInset])
 
         // 全件表示がない場合も、最後のレスの縦線を下端から離す。
         composeRule.runOnIdle { state = state.copy(replySourceNumbers = listOf(2, 4, 6)) }

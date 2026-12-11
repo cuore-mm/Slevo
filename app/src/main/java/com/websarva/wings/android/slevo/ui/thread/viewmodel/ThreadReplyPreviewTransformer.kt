@@ -26,6 +26,7 @@ internal object ThreadReplyPreviewTransformer {
         ngPostNumbers: Set<Int>,
         defaultName: String,
         settings: ReplyPreviewSettings = ReplyPreviewSettings(),
+        myPostNumbers: Set<Int> = emptySet(),
     ): Map<Int, PostReplyPreviewUiState> {
         // 両方が無効なら本文を分割せず、プレビューも生成しない。
         if (!settings.showReplyTarget && !settings.showReplySource) return emptyMap()
@@ -47,6 +48,7 @@ internal object ThreadReplyPreviewTransformer {
                     replyCount = visibleReplySourceMap[number]?.size ?: 0,
                     idIndex = idIndexList.getOrElse(number - 1) { 1 },
                     idTotal = if (post.header.id.isBlank()) 1 else idCountMap[post.header.id] ?: 1,
+                    isMyPost = number in myPostNumbers,
                 )
             }
         }
@@ -221,6 +223,7 @@ internal object ThreadReplyPreviewTransformer {
         replyCount: Int,
         idIndex: Int,
         idTotal: Int,
+        isMyPost: Boolean,
     ): ReplyPreviewPostUiModel {
         val images = extractImageUrls(body.content)
         val previewBody = splitContentLines(body.content).mapNotNull { line ->
@@ -243,6 +246,7 @@ internal object ThreadReplyPreviewTransformer {
             replyCount = replyCount,
             idIndex = idIndex,
             idTotal = idTotal,
+            isMyPost = isMyPost,
         )
     }
 

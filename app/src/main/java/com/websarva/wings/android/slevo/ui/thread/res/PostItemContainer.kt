@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineScope
 
 /** 投稿と返信元プレビューの内容に共通する横方向の余白。 */
 internal val POST_ITEM_HORIZONTAL_PADDING = 16.dp
+/** 自分の投稿を示すラインの幅。 */
+internal val MY_POST_INDICATOR_WIDTH = 4.dp
 
 /**
  * 投稿1件の外枠を描画し、押下/長押し/通常タップをまとめて処理する。
@@ -78,7 +80,7 @@ internal fun PostItemContainer(
                         drawRect(
                             color = myPostIndicatorColor,
                             topLeft = Offset.Zero,
-                            size = Size(width = 4.dp.toPx(), height = size.height),
+                            size = Size(width = MY_POST_INDICATOR_WIDTH.toPx(), height = size.height),
                         )
                     }
                 }

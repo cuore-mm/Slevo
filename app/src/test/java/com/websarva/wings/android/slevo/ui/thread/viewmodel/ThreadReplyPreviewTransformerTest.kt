@@ -15,6 +15,30 @@ import org.robolectric.RobolectricTestRunner
 /** [ThreadReplyPreviewTransformer] の返信先・返信元選択とプレビュー整形を検証するテスト。 */
 @RunWith(RobolectricTestRunner::class)
 class ThreadReplyPreviewTransformerTest {
+    /** 自分の投稿フラグを返信元とNG返信先に反映し、他の投稿と区別する。 */
+    @Test
+    fun marksOwnPostsInSourceAndHiddenTargetPreviews() {
+        val posts = listOf(
+            post("target", "id1", "NG返信先"),
+            post("host", "id2", ">>1\n本文"),
+            post("own", "id3", ">>2 自分の返信"),
+            post("other", "id4", ">>2 他の返信"),
+        )
+        val result = ThreadReplyPreviewTransformer.derive(
+            posts = posts,
+            visibleReplySourceMap = mapOf(2 to listOf(3, 4)),
+            ngPostNumbers = setOf(1),
+            defaultName = "",
+            myPostNumbers = setOf(1, 3),
+        ).getValue(2)
+
+        val target = result.replyTargets.single().selectedCandidate
+        assertEquals(ReplyTargetCandidateStatus.NG, target?.status)
+        assertEquals(true, target?.post?.isMyPost)
+        assertEquals(listOf(true, false), result.replySourcePreviews.map { it.isMyPost })
+        assertEquals("自分の返信", result.replySourcePreviews.first().body)
+    }
+
     /** 返信先と返信元の設定を独立して適用し、返信先OFFでは元本文を保持する。 */
     @Test
     fun previewSettingsIndependentlyControlSourceAndTarget() {

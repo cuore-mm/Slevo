@@ -59,6 +59,33 @@ class ReplyPreviewCardTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    /** 自分の返信先はNG非表示中も線を保ち、投稿状態の変更を反映する。 */
+    @Test
+    fun ownTargetIndicatorRemainsVisibleWhenNgHidden() {
+        val hidden = mutableStateOf(true)
+        val own = mutableStateOf(true)
+        composeRule.setContent {
+            PreviewCardHarness(
+                post = ReplyPreviewPostUiModel(1, "", "", "本文", emptyList(), isMyPost = own.value),
+                previewType = ImageReplyPreviewType.REPLY_TARGET,
+                isNgHidden = hidden.value,
+                onReveal = { hidden.value = false },
+                onHide = { hidden.value = true },
+                onOpenPost = {},
+            )
+        }
+        val content = composeRule.onNodeWithTag("reply-preview-target-content-1", useUnmergedTree = true)
+        val x = (2f * composeRule.density.density).toInt()
+        val hiddenPixels = content.captureToImage().toPixelMap()
+        val indicator = hiddenPixels[x, hiddenPixels.height / 2]
+        composeRule.runOnIdle { hidden.value = false }
+        val revealedPixels = content.captureToImage().toPixelMap()
+        assertEquals(indicator, revealedPixels[x, revealedPixels.height / 2])
+        composeRule.runOnIdle { own.value = false }
+        val normalPixels = content.captureToImage().toPixelMap()
+        assertTrue(indicator != normalPixels[x, normalPixels.height / 2])
+    }
+
     /** NG表示の切り替え中は両方の内容が存在し、完了後に切り替わる。 */
     @Test
     fun ngDisclosureCrossfadesBetweenHiddenAndRevealedContent() {

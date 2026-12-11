@@ -546,6 +546,51 @@ class ThreadRouteViewModelTest {
         secondJob.cancel()
     }
 
+    /** 自分の投稿状態の変更を、再読み込みせず返信元と返信先へ反映する。 */
+    @Test
+    fun ownPostChangesRefreshReplyPreviewsWithoutReload() = runTest {
+        // --- 返信先と返信元を持つスレッド ---
+        val threadId = ThreadId.of("example.com", "test", "111")
+        val posts = listOf(
+            threadPost(1, "返信先"),
+            threadPost(2, ">>1\n本文"),
+            threadPost(3, ">>2 返信元"),
+        )
+        val dependencies = mockDependencies(
+            tabs = listOf(threadTab(threadId, "title")),
+            selectedTabKey = threadId.value,
+            loadResults = listOf(contentLoadResult(posts)),
+        )
+        val myPosts = MutableStateFlow(emptySet<Int>())
+        every { dependencies.postHistoryRepository.observeMyPostNumbers(any()) } returns myPosts
+        val viewModel = dependencies.createViewModel()
+        val uiState = viewModel.uiStateFor(threadId.value)
+        backgroundScope.launch { uiState.collect {} }
+        advanceUntilIdle()
+
+        // 親レスだけが自分の投稿でも、プレビューは通常色を保つ。
+        myPosts.value = setOf(2)
+        advanceUntilIdle()
+        val initial = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertEquals(false, initial.replyTargets.single().selectedCandidate?.post?.isMyPost)
+        assertEquals(false, initial.replySourcePreviews.single().isMyPost)
+
+        // --- プレビュー先の投稿状態を更新 ---
+        myPosts.value = setOf(1, 3)
+        advanceUntilIdle()
+        val updated = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertEquals(true, updated.replyTargets.single().selectedCandidate?.post?.isMyPost)
+        assertEquals(true, updated.replySourcePreviews.single().isMyPost)
+        myPosts.value = emptySet()
+        advanceUntilIdle()
+        val cleared = uiState.value.replyPreviewByPostNumber.getValue(2)
+        assertEquals(false, cleared.replyTargets.single().selectedCandidate?.post?.isMyPost)
+        assertEquals(false, cleared.replySourcePreviews.single().isMyPost)
+        coVerify(exactly = 1) {
+            dependencies.threadContentLoadUseCase.load(any(), "111", any(), any(), any(), any())
+        }
+    }
+
     /** NG変更と投稿追加・減少で返信番号を詰めずに再計算し、NG変更では再取得しない。 */
     @Test
     fun replySourceStateTracksNgAndPostChangesWithoutRenumbering() = runTest {

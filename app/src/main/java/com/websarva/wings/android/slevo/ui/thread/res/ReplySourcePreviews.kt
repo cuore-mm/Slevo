@@ -57,6 +57,7 @@ internal fun ReplySourcePreviews(
     // Guard: 返信元がなければ余白や区切り線も表示しない。
     if (state.replySourcePreviews.isEmpty()) return
     val railColor = MaterialTheme.colorScheme.outlineVariant
+    val myPostRailColor = replyPreviewOwnPostIndicatorColor(MaterialTheme.colorScheme.primary)
 
     Column(
         modifier = Modifier
@@ -65,6 +66,7 @@ internal fun ReplySourcePreviews(
     ) {
         // --- Oldest visible previews ---
         state.replySourcePreviews.forEach { preview ->
+            val previewRailColor = if (preview.isMyPost) myPostRailColor else railColor
             ReplyPreviewPostContent(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -72,7 +74,7 @@ internal fun ReplySourcePreviews(
                         val strokeWidth = 2.dp.toPx()
                         // 線の端はリップルの角から内側に収め、表示内容の余白は変えない。
                         drawLine(
-                            railColor,
+                            previewRailColor,
                             Offset(strokeWidth / 2, 4.dp.toPx()),
                             Offset(strokeWidth / 2, size.height - 4.dp.toPx()),
                             strokeWidth,
@@ -151,7 +153,7 @@ private fun PostReplyPreviewsPreview() {
                 ReplySourcePreviews(
                     state = PostReplyPreviewUiState(
                         replySourcePreviews = listOf(
-                            ReplyPreviewPostUiModel(2, "名前", "abc123", "返信本文", emptyList()),
+                            ReplyPreviewPostUiModel(2, "名前", "abc123", "返信本文", emptyList(), isMyPost = true),
                             ReplyPreviewPostUiModel(
                                 4,
                                 "名前",

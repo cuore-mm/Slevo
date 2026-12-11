@@ -32,6 +32,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -70,6 +72,10 @@ private val REPLY_PREVIEW_CONTENT_HORIZONTAL_PADDING = 12.dp
 private val REPLY_PREVIEW_CONTENT_VERTICAL_PADDING = 8.dp
 private const val REPLY_PREVIEW_ACCENT_ALPHA = 0.8f
 
+/** 自分の投稿を示すプレビューのライン色をテキストと同じ濃さにする。 */
+internal fun replyPreviewOwnPostIndicatorColor(primary: Color): Color =
+    primary.copy(alpha = REPLY_PREVIEW_ACCENT_ALPHA)
+
 /** 返信先の投稿と未取得範囲を状態に応じてカード内に表示する。 */
 @Composable
 internal fun ReplyTargetPreviewCard(
@@ -101,6 +107,7 @@ internal fun ReplyTargetPreviewCard(
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     // --- Reply-target card surface ---
+    val myPostIndicatorColor = replyPreviewOwnPostIndicatorColor(MaterialTheme.colorScheme.primary)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -115,6 +122,18 @@ internal fun ReplyTargetPreviewCard(
             // 未取得の投稿にはヘッダーや本文を表示しない。
             if (post != null) {
                 ReplyPreviewPostContent(
+                    modifier = Modifier
+                        .drawWithContent {
+                            drawContent()
+                            // NG非表示中も自分の投稿ラインを維持する。
+                            if (post.isMyPost) {
+                                drawRect(
+                                    color = myPostIndicatorColor,
+                                    size = Size(MY_POST_INDICATOR_WIDTH.toPx(), size.height),
+                                )
+                            }
+                        }
+                        .testTag("reply-preview-target-content-${post.postNumber}"),
                     post = post,
                     hostNamespace = hostNamespace,
                     previewType = ImageReplyPreviewType.REPLY_TARGET,
@@ -572,6 +591,7 @@ private fun ReplyPreviewCardWithImagesPreview() {
                         ),
                         idIndex = 2,
                         idTotal = 3,
+                        isMyPost = true,
                     ),
                     hostNamespace = "thread-post-20",
                     headerTextScale = 1f,

@@ -1093,6 +1093,7 @@ class ThreadRouteViewModel @Inject constructor(
                 ngPostNumbers = ngPostNumbers,
                 defaultName = content.boardInfo.noname,
                 settings = settings.replyPreviewSettings,
+                myPostNumbers = content.myPostNumbers,
             )
         } else emptyMap()
         // --- Popup and list-row derivation ---
@@ -1312,13 +1313,14 @@ class ThreadRouteViewModel @Inject constructor(
         ngPostNumbers: Set<Int>,
         defaultName: String,
         settings: ReplyPreviewSettings,
+        myPostNumbers: Set<Int>,
     ): Map<Int, PostReplyPreviewUiState> =
         synchronized(replyPreviewCache) {
             val cached = replyPreviewCache[tabKey]
             if (cached != null && cached.posts === posts &&
                 cached.replySourceMap == visibleReplySourceMap &&
                 cached.ngPostNumbers == ngPostNumbers && cached.defaultName == defaultName &&
-                cached.settings == settings
+                cached.settings == settings && cached.myPostNumbers == myPostNumbers
             ) {
                 return@synchronized cached.previews
             }
@@ -1328,6 +1330,7 @@ class ThreadRouteViewModel @Inject constructor(
                 ngPostNumbers = ngPostNumbers,
                 defaultName = defaultName,
                 settings = settings,
+                myPostNumbers = myPostNumbers,
             )
             replyPreviewCache[tabKey] = ReplyPreviewCache(
                 posts = posts,
@@ -1335,6 +1338,7 @@ class ThreadRouteViewModel @Inject constructor(
                 ngPostNumbers = ngPostNumbers,
                 defaultName = defaultName,
                 settings = settings,
+                myPostNumbers = myPostNumbers.toSet(),
                 previews = previews,
             )
             previews
@@ -1356,13 +1360,14 @@ internal fun resolveRenderablePostNumbers(
     .distinct()
     .toList()
 
-/** 投稿版・返信逆引き・NG番号・板名無し設定に対応する導出済みプレビューを保持する。 */
+/** 投稿・返信逆引き・NG・表示設定・自分の投稿に対応するプレビューを保持する。 */
 private data class ReplyPreviewCache(
     val posts: List<ThreadPostUiModel>,
     val replySourceMap: Map<Int, List<Int>>,
     val ngPostNumbers: Set<Int>,
     val defaultName: String,
     val settings: ReplyPreviewSettings,
+    val myPostNumbers: Set<Int>,
     val previews: Map<Int, PostReplyPreviewUiState>,
 )
 

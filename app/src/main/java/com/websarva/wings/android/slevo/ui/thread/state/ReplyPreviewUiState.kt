@@ -1,6 +1,6 @@
 package com.websarva.wings.android.slevo.ui.thread.state
 
-/** 返信プレビュー一件のレス情報、表示可能な返信元の件数、ID別通番と総数を表す。 */
+/** 返信プレビュー一件のレス情報、返信数、ID集計と自分の投稿かを表す。 */
 data class ReplyPreviewPostUiModel(
     val postNumber: Int,
     val name: String,
@@ -10,6 +10,7 @@ data class ReplyPreviewPostUiModel(
     val replyCount: Int = 0,
     val idIndex: Int = 1,
     val idTotal: Int = 1,
+    val isMyPost: Boolean = false,
 )
 
 /** 返信先候補が取得状態のどれに該当するかを表す。 */
