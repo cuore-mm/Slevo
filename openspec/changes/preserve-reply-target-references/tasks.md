@@ -57,6 +57,7 @@
 - [x] 7.5 設定画面へ2つのスイッチと説明文を追加し、返信先/返信元を独立して切り替えられるようにする。`SettingsThreadScreenTest`で独立切替を確認する。
 - [x] 7.6 `ReplyTargetDisclosureAction`を表示/非表示アイコン付きの高さ32dp・枠線なしへ調整し、既存の操作対象と文字スタイルを維持する。
 - [x] 7.7 表示改善分のunit/Compose test（フッターstate、返信数・ID・自分の投稿、ヘッダー折り返し、設定反映、バックアップ）を追加する。
+- [x] 7.8 開示ボタンのテスト期待値を実装の32dpへ更新し、ヘッダー分離後の番号・メタデータ断言、フッターの32dp、ベースライン許容差、自分の投稿ライン色の比較タイミングを現行実装へ合わせる。
 
 仕様統合上の注意: 未アーカイブの`add-thread-reply-previews`を基点とするMODIFIED deltaが含まれる。将来の統合順は旧change→本changeであり、本計画作成ではarchiveを行わない。
 
@@ -150,4 +151,6 @@
 
 - 現行実装に合わせ、proposal・design・`thread-reply-preview`・`thread-tree-popup`の記述を更新した。主な更新は、フッターの「全N件を表示」と選択済みを含む総件数、情報アイコン付き未取得範囲、返信元フッターの右寄せ・区切り線なし、返信数/ID通番/自分の投稿ライン、ヘッダー折り返し、表示設定のDataStore/バックアップ、開示ボタンの高さ32dp・枠線なし。
 - `openspec validate preserve-reply-target-references --strict`: valid。先行change依存による単独archive不可INFOのみ。`git diff --check`: 成功。
-- この作業はOpenSpec文書のみの更新であり、アプリコード・テストは変更していない。既存のinstrumentation testには開示ボタンへ48dp以上を要求する断言が残っており、実装の32dpと一致していない。今回の指示（コード変更禁止）に従い、テスト側は変更していない。
+- 開示ボタンのinstrumentation testを実装の32dpへ更新した。あわせて、ヘッダーの番号・メタデータ分離後のテキスト断言、フッターの32dp、ベースラインの許容差、自分の投稿ライン色をタップ前に比較する手順を現行実装へ合わせた。
+- `mise exec -- ./gradlew :app:connectedDebugAndroidTest`: 成功（Medium_Phone、129 tests、失敗・skipなし）。
+- `mise exec -- ./gradlew :app:assembleDebug :app:testDebugUnitTest`: 成功（57 actionable tasks、すべてUP-TO-DATE）。

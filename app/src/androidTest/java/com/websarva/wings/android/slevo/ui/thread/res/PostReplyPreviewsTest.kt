@@ -142,6 +142,17 @@ class PostReplyPreviewsTest {
             overflow.fetchSemanticsNode().boundsInRoot.height >=
                 32f * composeRule.density.density,
         )
+
+        // 自分の投稿状態が変わると縦線の色も通常色に戻る。
+        composeRule.runOnIdle {
+            state = state.copy(replySourcePreviews = state.replySourcePreviews.map { it.copy(isMyPost = false) })
+        }
+        val updatedPixels = sourceRail.captureToImage().toPixelMap()
+        val updatedNormalPixels = composeRule.onNodeWithTag("reply-preview-source-rail-4")
+            .captureToImage()
+            .toPixelMap()
+        assertEquals(updatedNormalPixels[railX, railInset], updatedPixels[railX, railInset])
+
         overflow.performClick()
         composeRule.onNodeWithText("body2").performClick()
         // レスと全件表示の境目も、それぞれの操作領域に含まれる。
@@ -154,13 +165,6 @@ class PostReplyPreviewsTest {
 
         assertEquals(listOf(sourceNumbers, sourceNumbers), openedLists)
         assertEquals(listOf(2, 2), openedPosts)
-
-        // 自分の投稿状態が変わると縦線の色も通常色に戻る。
-        composeRule.runOnIdle {
-            state = state.copy(replySourcePreviews = state.replySourcePreviews.map { it.copy(isMyPost = false) })
-        }
-        val updatedPixels = sourceRail.captureToImage().toPixelMap()
-        assertEquals(normalPixels[railX, railInset], updatedPixels[railX, railInset])
 
         // 全件表示がない場合も、最後のレスの縦線を下端から離す。
         composeRule.runOnIdle { state = state.copy(replySourceNumbers = listOf(2, 4, 6)) }

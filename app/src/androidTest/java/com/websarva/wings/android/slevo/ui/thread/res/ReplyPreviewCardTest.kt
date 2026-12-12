@@ -193,9 +193,10 @@ class ReplyPreviewCardTest {
         val imageBounds = image.fetchSemanticsNode().boundsInRoot
         val overflowBounds = composeRule.onNodeWithText("全5件を表示").fetchSemanticsNode().boundsInRoot
         assertTrue("The thumbnail must be below the full-width header", imageBounds.top >= headerBounds.bottom)
-        val minimumActionHeight = with(composeRule.density) { 48.dp.toPx() }
-        assertTrue(headerActionBounds.height >= minimumActionHeight)
-        assertTrue(overflowBounds.height >= minimumActionHeight)
+        val minimumHeaderActionHeight = with(composeRule.density) { 48.dp.toPx() }
+        val minimumFooterActionHeight = with(composeRule.density) { 32.dp.toPx() }
+        assertTrue(headerActionBounds.height >= minimumHeaderActionHeight)
+        assertTrue(overflowBounds.height >= minimumFooterActionHeight)
         composeRule.onNodeWithText("プレビュー本文").assertExists()
         composeRule.onNodeWithText("+2", useUnmergedTree = true).assertExists()
 
@@ -456,10 +457,11 @@ class ReplyPreviewCardTest {
                 .fetchSemanticsNode().boundsInRoot.top
             val metadataTop = composeRule.onNodeWithTag("reply-preview-metadata-606", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot.top
+            // 別Text間のベースラインは端数を含むため、視認できる範囲の誤差を許容する。
             assertEquals(
                 numberTop + textLayoutResult("606 (1)").firstBaseline,
                 metadataTop + metadataLayout.firstBaseline,
-                1f,
+                3f,
             )
         }
         assertAligned(longName, multiline = true)

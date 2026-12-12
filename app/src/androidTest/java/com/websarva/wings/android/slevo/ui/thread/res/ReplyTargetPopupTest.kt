@@ -101,7 +101,11 @@ class ReplyTargetPopupTest {
         val hiddenHeaderBounds = composeRule.onNodeWithTag(headerTag).fetchSemanticsNode().boundsInRoot
         val hiddenNumberBounds = composeRule.onNodeWithTag(numberTag).fetchSemanticsNode().boundsInRoot
         val hiddenButtonBounds = composeRule.onNodeWithTag(buttonTag).fetchSemanticsNode().boundsInRoot
-        assertTrue(hiddenButtonBounds.height >= composeRule.density.density * 48f)
+        assertEquals(
+            32f * composeRule.density.density,
+            hiddenButtonBounds.height,
+            0.5f,
+        )
         assertEquals(normalNumberBounds.left, hiddenNumberBounds.left)
         assertEquals(normalNumberBounds.width, hiddenNumberBounds.width)
         composeRule.onNodeWithText("表示").performClick()

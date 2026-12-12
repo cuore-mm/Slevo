@@ -122,7 +122,7 @@ class PostItemBodyReplyPreviewTest {
 
         // --- Layout and target action ---
         composeRule.onNodeWithTag("reply-preview-number-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("  name1  ID:id1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("name1  ID:id1", useUnmergedTree = true).assertExists()
         composeRule.onAllNodesWithText("レス", substring = true, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithText(">>1", substring = true, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("ほか", substring = true).assertCountEquals(0)
@@ -171,7 +171,7 @@ class PostItemBodyReplyPreviewTest {
         // --- Replaced row and candidate list action ---
         composeRule.onAllNodesWithText(">>1,2", substring = true, useUnmergedTree = true).assertCountEquals(0)
         composeRule.onNodeWithTag("reply-preview-number-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("  name1  ID:id1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("name1  ID:id1", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("全2件を表示").performClick()
 
         assertEquals(listOf(listOf(1, 2)), openedNumbers)
@@ -317,7 +317,11 @@ class PostItemBodyReplyPreviewTest {
             useUnmergedTree = true,
         ).fetchSemanticsNode().boundsInRoot
         val hiddenButtonBounds = composeRule.onNodeWithTag(buttonTag).fetchSemanticsNode().boundsInRoot
-        assertTrue(hiddenButtonBounds.height >= composeRule.density.density * 48f)
+        assertEquals(
+            32f * composeRule.density.density,
+            hiddenButtonBounds.height,
+            0.5f,
+        )
         assertTrue(hiddenButtonBounds.left > hiddenHeaderBounds.left)
         composeRule.onNodeWithText("表示").performClick()
         composeRule.onNodeWithText("private NG reply body", substring = true).assertExists()
