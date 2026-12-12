@@ -12,7 +12,7 @@
 - [x] 2.1 `ReplyPreviewUiState.kt`の行stateに取得済み候補・選択・統合済み未取得範囲を保持させる。固定候補上限や未取得番号ごとの候補stateを除き、行内残数は取得済み候補数−1とするstate testを追加する。
 - [x] 2.2 `ThreadReplyPreviewTransformer`は取得済み候補だけを正常→NGの優先順で選び、残りの取得済み候補数を算出する。未取得範囲は区間演算でまとめ、`>>1-2147483647`等を列挙しない。五例、未取得のみ、重複・隣接range、上限を要しない巨大rangeをtestする。
 - [x] 2.3 `buildBodySegments`を全対象行の置換へ移行し、複数安価元行の再追加を廃止する。不要になった`isSingleAnchor`は用途確認後に除く。unit testで先頭/途中/末尾/連続/空行付きの各行を置換し、通常本文・文中安価・無効安価のoffsetが保持され、未取得巨大範囲の行が後続行を妨げないことを確認する。
-- [x] 2.4 `PostItemBody`で「ほかN件」の直下に未取得範囲を表示し、Nには取得済み候補だけを数える。取得済み候補がない場合も範囲状態を表示する。Compose testで取得済み候補・残数・未取得範囲の分離を検証する。
+- [x] 2.4 `PostItemBody`で「全N件を表示」の直下に未取得範囲を表示し、Nには選択済みを含む取得済み候補を数える。取得済み候補がない場合も範囲状態を表示する。Compose testで取得済み候補・全件数・未取得範囲の分離を検証する。
 
 ## 3. 返信先専用ポップアップと状態管理
 
@@ -25,14 +25,14 @@
 
 - [x] 4.1 返信先プレビューの下に未取得範囲だけを表示する部品を追加し、`strings_reply_preview.xml`へ未取得範囲の文言を追加する。Compose testで統合範囲とアクセシビリティを確認する。
 - [x] 4.2 `ReplyPreviewCard`と返信先モードの`ReplyPopup`に開示/隠す状態を接続する。Compose testでプレビューはその場で三行上限のカード、ポップアップは同じ行で通常レスとして開示し、隠すで戻ること、ボタンが別ポップアップを開かないことを確認する。非表示時は本文/名前/IDのsemantics不在、画像ロードコールバック未発火を検証する。
-- [x] 4.3 固定上限と超過通知を取り除き、未取得rangeを「ほかN件」の直下のインラインプレビューだけに表示する。返信先一覧は取得済み候補だけとし、未取得だけの行から開かず、更新後に候補がなくなれば閉じる。Compose testで巨大rangeの非展開と取得済み残数の分離、一覧の未取得range非表示を検証する。
+- [x] 4.3 固定上限と超過通知を取り除き、未取得rangeを「全N件を表示」の直下のインラインプレビューだけに表示する。返信先一覧は取得済み候補だけとし、未取得だけの行から開かず、更新後に候補がなくなれば閉じる。Compose testで巨大rangeの非展開と全件数の分離、一覧の未取得range非表示を検証する。
 - [x] 4.4 `ReplyTargetUiSamples.kt`を削除し、Previewを担当Composableのファイルへ配置する。`PostItemBody.kt`の既存本文・複数挿入Previewを維持し、`ReplyPreviewCard.kt`に複数range例、`ReplyPreviewFooter.kt`に範囲例を置く。狭幅Previewは作らず、Studioで各Previewを描画確認する。
 - [x] 4.5 `ReplyTargetDisclosureCard.kt`を削除し、NG開示中の`ReplyPreviewCard`は既存の番号・名前・IDヘッダーと日時省略・三行本文を保って末尾へ「隠す」を配置する。返信先`ReplyPopup`では`PostItemHeader`の投稿番号・名前・日時・IDの同じ並びへ「隠す」を追加し、非表示行は同じ投稿番号/状態/操作の書式で本文情報を構成しない。`showPostNumber`による番号位置変更と独自カード枠を廃止する。
 - [x] 4.6 `ReplyTargetStatusRow.kt`を削除し、未取得範囲を独立ファイルではなく`ReplyPreviewFooter.kt`内のComposableにまとめる。Compose testで通常投稿と開示中NG投稿のヘッダー/本文書式が同じで末尾操作だけが異なること、インラインの日付省略・三行上限、非表示内容の非露出を確認する。
-- [x] 4.7 共有`ReplyTargetDisclosureAction`に細いテーマ枠線を追加し、既存の高さ下限・文字スタイル・表示／隠す操作を維持する。カード面タップ動作は追加しない。
+- [x] 4.7 共有`ReplyTargetDisclosureAction`を表示/非表示アイコン付きの高さ32dpのTextButtonへ調整し、枠線を付けない。既存の文字スタイル・表示／隠す操作を維持し、カード面タップ動作は追加しない。
 - [x] 4.8 `ReplyPreviewCardHiddenContent.kt`と`ReplyPreviewCardVisibleContent.kt`を削除し、表示分岐・非表示ヘッダー・通常ヘッダー・本文/画像のprivate Composableを`ReplyPreviewCard.kt`へ統合する。非表示時に投稿情報を構成しないこと、既存レイアウト・semantics・test tag・画像遷移・callbackが保たれることを対象Compose testで確認する。
-- [x] 4.9 `ReplyPreviewFooter.kt`へ共通の「ほかN件」と未取得範囲表示をまとめ、`ReplyTargetUnavailableRangesRow.kt`を削除する。`PostItemBody.kt`から同ファイル内のinternal未取得範囲Composableを呼び、`ReplyPreviewCard.kt`ではFooterを本文領域の兄弟に配置する。開閉前後でfooter位置・水平余白が同じで、返信元には範囲行が出ないことをCompose testとPreviewで確認する。
-- [x] 4.10 共有Composable `ReplyTargetDisclosureAction`を`PostItemHeader.kt`へ移し、`ReplyTargetDisclosureAction.kt`を削除する。インライン・投稿ヘッダー・返信先ポップアップの3箇所で枠線、semantics、表示/隠す操作が変わらないことをbuildと既存Compose testで確認する。
+- [x] 4.9 `ReplyPreviewFooter.kt`へ共通の「全N件を表示」と未取得範囲表示をまとめ、`ReplyTargetUnavailableRangesRow.kt`を削除する。`ReplyPreviewCard.kt`ではFooterを本文領域の兄弟に配置し、返信元は`ReplySourcePreviews.kt`の右寄せフッターへ移す。開閉前後でfooter位置・水平余白が同じで、返信元には範囲行が出ないことをCompose testとPreviewで確認する。
+- [x] 4.10 共有Composable `ReplyTargetDisclosureAction`を`PostItemHeader.kt`へ移し、`ReplyTargetDisclosureAction.kt`を削除する。インライン・投稿ヘッダー・返信先ポップアップの3箇所でアイコン、32dpの高さ、枠線なし、semantics、表示/隠す操作が変わらないことをbuildと既存Compose testで確認する。
 
 ## 5. 統合検証と仕様整合
 
@@ -40,13 +40,23 @@
 - [x] 5.2 Preview配置変更後にdebug build/unit testを再実行し、接続可能ならAndroid testも実行する。
 - [x] 5.3 strict validation、`git diff --check`、KDoc/Preview規約、Preview描画結果と永続化や通知への非波及を再確認する。
 - [x] 5.4 既存`ReplyPreviewCard`/`PostItemHeader`の変更PreviewをStudio描画し、`mise exec -- ./gradlew :app:assembleDebug :app:testDebugUnitTest`と接続可能なAndroid testを再実行する。strict validation、`git diff --check`、通常投稿との配置一致、インライン日時省略/三行上限、NG情報の非露出を確認する。
-- [x] 5.5 最終ファイル構成を確認し、開示/非表示Previewで共有Footerの位置・余白、ボタン枠線、本文三行上限を検証する。strict validation、`git diff --check`、debug build/unit testを実行し、端末接続時はAndroid testも実行する。
+- [x] 5.5 最終ファイル構成を確認し、開示/非表示Previewで共有Footerの位置・余白、開示ボタン、本文三行上限を検証する。strict validation、`git diff --check`、debug build/unit testを実行し、端末接続時はAndroid testも実行する。
 
 ## 6. 同一レス番号の開示状態を表示箇所間で共有
 
 - [x] 6.1 ViewModel testでインラインからの開示がpopupにも反映され、popup close/reopen後も保持されること、同番号を持つ別タブでは独立すること、NGルール更新と対象レス消失で状態がリセットされることを確認する。
 - [x] 6.2 `PostItemBody`、`ReplyPopup`、`ThreadScaffold`の開示state参照とイベントをレス番号単位に接続する。Compose testでインラインと返信先popupの表示/隠すが相互に即時反映され、NG非表示中の情報非露出とNG設定非変更が保たれることを確認する。
 - [x] 6.3 `mise exec -- ./gradlew :app:assembleDebug :app:testDebugUnitTest`を実行し、OpenSpec strict validationと`git diff --check`を通す。端末が利用可能なら変更対象のCompose testも実行し、検証結果をtasksへ記録する。
+
+## 7. 返信プレビューの表示改善（実装済み）
+
+- [x] 7.1 `ReplyPreviewFooterUiState`で全件表示・未取得範囲・併記状態を表現し、件数を選択済みを含む取得済み候補の総数へ変更する。未取得範囲に情報アイコンを付け、返信先は右端矢印、返信元は件数横矢印、未取得範囲のみは矢印・一覧操作なしとする。
+- [x] 7.2 返信元プレビューを`ReplySourcePreviews.kt`の投稿フッターへ移し、項目間の区切り線を廃止して左縦線で示す。全件表示は右寄せ・背景なしとし、自分の投稿は縦線色を変える。
+- [x] 7.3 `ReplyPreviewPostUiModel`へ返信数・ID通番/総数・自分の投稿かを追加し、ヘッダーに「番号 (件数)」とID補助情報、自分の投稿ラインを表示する。番号とメタデータを別Textにし、折り返し時のベースラインを揃える。NG非表示中も番号（返信数）と自分の投稿ラインを維持する。
+- [x] 7.4 `ReplyPreviewSettings`を追加し、返信先/返信元プレビューを個別にON/OFFできるようにする。既定は両方ON、DataStoreへ保存し、ViewModelは再取得なしに反映、プレビューキャッシュへ設定と自分の投稿集合を含める。バックアップ/復元の通常設定へ追加し、旧バックアップは両方ONで補完する。
+- [x] 7.5 設定画面へ2つのスイッチと説明文を追加し、返信先/返信元を独立して切り替えられるようにする。`SettingsThreadScreenTest`で独立切替を確認する。
+- [x] 7.6 `ReplyTargetDisclosureAction`を表示/非表示アイコン付きの高さ32dp・枠線なしへ調整し、既存の操作対象と文字スタイルを維持する。
+- [x] 7.7 表示改善分のunit/Compose test（フッターstate、返信数・ID・自分の投稿、ヘッダー折り返し、設定反映、バックアップ）を追加する。
 
 仕様統合上の注意: 未アーカイブの`add-thread-reply-previews`を基点とするMODIFIED deltaが含まれる。将来の統合順は旧change→本changeであり、本計画作成ではarchiveを行わない。
 
@@ -135,3 +145,9 @@
 - `mise exec -- ./gradlew :app:assembleDebug :app:testDebugUnitTest`: 成功（57 actionable tasks、5 executed・52 UP-TO-DATE）。`mise exec -- ./gradlew :app:compileDebugAndroidTestKotlin`: 成功。
 - `mise exec -- ./gradlew :app:connectedDebugAndroidTest`: 全件実行は失敗。`PostItemBodyReplyPreviewTest`と`ReplyTargetPopupTest`で、現行`ReplyTargetDisclosureAction`の32dp高さに対しテストが48dp以上を要求し、各2台で失敗した。変更対象の共有Compose testは成功。今回承認された「既存ボタン寸法維持」の範囲を越えるため、高さは変更していない。
 - `openspec validate preserve-reply-target-references --strict`: valid。先行change依存による単独archive不可INFOのみ。`git diff --check`: 成功。
+
+## コード整合後（2026-12-12）
+
+- 現行実装に合わせ、proposal・design・`thread-reply-preview`・`thread-tree-popup`の記述を更新した。主な更新は、フッターの「全N件を表示」と選択済みを含む総件数、情報アイコン付き未取得範囲、返信元フッターの右寄せ・区切り線なし、返信数/ID通番/自分の投稿ライン、ヘッダー折り返し、表示設定のDataStore/バックアップ、開示ボタンの高さ32dp・枠線なし。
+- `openspec validate preserve-reply-target-references --strict`: valid。先行change依存による単独archive不可INFOのみ。`git diff --check`: 成功。
+- この作業はOpenSpec文書のみの更新であり、アプリコード・テストは変更していない。既存のinstrumentation testには開示ボタンへ48dp以上を要求する断言が残っており、実装の32dpと一致していない。今回の指示（コード変更禁止）に従い、テスト側は変更していない。
