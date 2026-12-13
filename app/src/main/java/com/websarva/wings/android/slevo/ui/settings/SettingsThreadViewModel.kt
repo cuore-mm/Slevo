@@ -32,6 +32,16 @@ class SettingsThreadViewModel @Inject constructor(
                 _uiState.update { it.copy(showMinimapScrollbar = enabled) }
             }
         }
+        viewModelScope.launch {
+            repository.observeReplyPreviewSettings().collect { settings ->
+                _uiState.update {
+                    it.copy(
+                        showReplyTargetPreview = settings.showReplyTarget,
+                        showReplySourcePreview = settings.showReplySource,
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -51,6 +61,16 @@ class SettingsThreadViewModel @Inject constructor(
             repository.setThreadMinimapScrollbarEnabled(enabled)
         }
     }
+
+    /** 返信先プレビューの表示設定を更新する。 */
+    fun updateReplyTargetPreview(enabled: Boolean) {
+        viewModelScope.launch { repository.setReplyTargetPreviewEnabled(enabled) }
+    }
+
+    /** 返信元プレビューの表示設定を更新する。 */
+    fun updateReplySourcePreview(enabled: Boolean) {
+        viewModelScope.launch { repository.setReplySourcePreviewEnabled(enabled) }
+    }
 }
 
 /**
@@ -59,4 +79,6 @@ class SettingsThreadViewModel @Inject constructor(
 data class SettingsThreadUiState(
     val isTreeSort: Boolean = false,
     val showMinimapScrollbar: Boolean = true,
+    val showReplyTargetPreview: Boolean = true,
+    val showReplySourcePreview: Boolean = true,
 )

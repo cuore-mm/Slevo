@@ -8,6 +8,7 @@ import com.websarva.wings.android.slevo.data.backup.model.BackupTabsJson
 import com.websarva.wings.android.slevo.data.model.GestureAction
 import com.websarva.wings.android.slevo.data.model.GestureDirection
 import com.websarva.wings.android.slevo.data.model.GestureSettings
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.model.ThemeMode
 import okhttp3.Cookie
 
@@ -37,6 +38,7 @@ object BackupDataMapper {
         lineHeight: Float,
         isRedirect5chNetToIoEnabled: Boolean,
         gestureSettings: GestureSettings,
+        replyPreviewSettings: ReplyPreviewSettings = ReplyPreviewSettings(),
     ): BackupSettingsJson = BackupSettingsJson(
         themeMode = themeMode.toBackupString(),
         isTreeSort = isTreeSort,
@@ -48,6 +50,8 @@ object BackupDataMapper {
         lineHeight = lineHeight,
         isRedirect5chNetToIoEnabled = isRedirect5chNetToIoEnabled,
         gestureSettings = toBackupGestureSettings(gestureSettings),
+        isReplyTargetPreviewEnabled = replyPreviewSettings.showReplyTarget,
+        isReplySourcePreviewEnabled = replyPreviewSettings.showReplySource,
     )
 
     private fun toBackupGestureSettings(settings: GestureSettings): BackupGestureSettings {

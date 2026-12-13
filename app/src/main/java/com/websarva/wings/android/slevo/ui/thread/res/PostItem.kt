@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,9 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.data.model.NgType
 import com.websarva.wings.android.slevo.data.model.TextDisplaySettingsConstraints
+import com.websarva.wings.android.slevo.ui.navigation.AppRoute
+import com.websarva.wings.android.slevo.ui.thread.state.PostBodySegment
+import com.websarva.wings.android.slevo.ui.thread.state.PostReplyPreviewUiState
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateUiModel
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetPreviewUiState
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
 import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
 
@@ -32,6 +41,10 @@ import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
  * @param lineHeight 行間の倍率。
  * @param indentWidth インデントの実幅。
  * @param replyFromNumbers 返信元番号の一覧。
+ * @param replyPreviewState 本体番号順の返信先・返信元プレビューstate。
+ * @param maxPostNumber 安価参照を解決する取得済みレスの上限。
+ * @param headerAction ヘッダー右端に表示する任意の操作。
+ * @param hiddenHeaderStatus 投稿情報と本文を隠してヘッダーへ表示する状態文言。
  * @param isMyPost 自分の投稿かどうか。
  * @param dimmed 文字を薄く表示するかどうか。
  * @param searchQuery ハイライト対象の検索文字列。
@@ -64,11 +77,19 @@ fun PostItem(
     lineHeight: Float,
     indentWidth: Dp = 0.dp,
     replyFromNumbers: List<Int> = emptyList(),
+    replyPreviewState: PostReplyPreviewUiState? = null,
+    maxPostNumber: Int = postNum,
+    headerAction: (@Composable () -> Unit)? = null,
+    hiddenHeaderStatus: String? = null,
     isMyPost: Boolean = false,
     dimmed: Boolean = false,
     searchQuery: String = "",
     onReplyFromClick: ((List<Int>) -> Unit),
     onReplyClick: ((Int) -> Unit)? = null,
+    revealedReplyTargetNumbers: Set<Int> = emptySet(),
+    onReplyTargetClick: ((Int) -> Unit)? = null,
+    onReplyTargetNumbersClick: ((List<Int>) -> Unit)? = null,
+    onReplyTargetDisclosureChange: ((Int, Boolean) -> Unit)? = null,
     onIdClick: ((String) -> Unit),
     onUrlClick: (String) -> Unit,
     onThreadUrlClick: (AppRoute.Thread) -> Unit,
@@ -95,6 +116,9 @@ fun PostItem(
     // --- 表示 ---
     val bodyFontSize = MaterialTheme.typography.bodyMedium.fontSize * bodyTextScale
     val headerFontSize = MaterialTheme.typography.bodyMedium.fontSize * headerTextScale
+    val sourcePreviewState = replyPreviewState?.takeIf {
+        hiddenHeaderStatus == null && it.replySourcePreviews.isNotEmpty()
+    }
     PostItemContainer(
         modifier = modifier,
         indentWidth = indentWidth,
@@ -102,9 +126,34 @@ fun PostItem(
         isPressed = interactionState.isContentPressed,
         scope = scope,
         onContentPressedChange = { interactionState.isContentPressed = it },
-        onRequestMenu = { onRequestMenu(menuTarget) },
+        onRequestMenu = {
+            if (hiddenHeaderStatus == null) onRequestMenu(menuTarget)
+        },
         showMyPostIndicator = isMyPost,
-        onContentClick = onContentClick,
+        onContentClick = if (hiddenHeaderStatus == null) onContentClick else null,
+        footer = sourcePreviewState?.let { previewState ->
+            {
+                ReplySourcePreviews(
+                    state = previewState,
+                    hostNamespace = transitionNamespace,
+                    headerTextScale = headerTextScale,
+                    bodyTextScale = bodyTextScale,
+                    lineHeightEm = lineHeight,
+                    onReplyClick = { number -> onReplyClick?.invoke(number) },
+                    onReplyNumbersClick = onReplyFromClick,
+                    onImageClick = onImageClick,
+                    onImageLongPress = onImageLongPress,
+                    imageLoadFailureByUrl = imageLoadFailureByUrl,
+                    onImageLoadStart = onImageLoadStart,
+                    onImageLoadError = onImageLoadError,
+                    onImageLoadSuccess = onImageLoadSuccess,
+                    onImageRetry = onImageRetry,
+                    enableSharedElement = enableSharedElement,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            }
+        },
     ) {
         PostItemHeader(
             uiModel = PostHeaderUiModel(
@@ -112,7 +161,7 @@ fun PostItem(
                 postNum = postNum,
                 idIndex = idIndex,
                 idTotal = idTotal,
-                replyFromNumbers = replyFromNumbers,
+                replyFromNumbers = if (hiddenHeaderStatus == null) replyFromNumbers else emptyList(),
             ),
             headerTextStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = headerFontSize),
             lineHeightEm = lineHeight,
@@ -123,42 +172,66 @@ fun PostItem(
             onRequestMenu = { onRequestMenu(menuTarget) },
             onReplyFromClick = onReplyFromClick,
             onIdClick = onIdClick,
-            onHeaderClick = onContentClick,
+            onHeaderClick = if (hiddenHeaderStatus == null) onContentClick else null,
             onShowTextMenu = { text, type -> onShowTextMenu(text, type) },
+            headerAction = headerAction,
+            hiddenStatusLabel = hiddenHeaderStatus,
         )
+        // --- Hidden NG targets compose only the header and disclosure control ---
+        if (hiddenHeaderStatus == null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            PostItemBody(
+                post = post,
+                bodyTextStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = bodyFontSize),
+                headerTextScale = headerTextScale,
+                lineHeightEm = lineHeight,
+                searchQuery = searchQuery,
+                pressedUrl = interactionState.pressedUrl,
+                pressedReply = interactionState.pressedReply,
+                scope = scope,
+                onPressedUrlChange = { interactionState.pressedUrl = it },
+                onPressedReplyChange = { interactionState.pressedReply = it },
+                onContentPressedChange = { interactionState.isContentPressed = it },
+                onRequestMenu = { onRequestMenu(menuTarget) },
+                onReplyClick = onReplyClick,
+                onReplyNumbersClick = onReplyFromClick,
+                revealedReplyTargetNumbers = revealedReplyTargetNumbers,
+                onReplyTargetClick = onReplyTargetClick,
+                onReplyTargetNumbersClick = onReplyTargetNumbersClick,
+                onReplyTargetDisclosureChange = onReplyTargetDisclosureChange,
+                maxPostNumber = maxPostNumber,
+                replyPreviewState = replyPreviewState,
+                transitionNamespace = transitionNamespace,
+                onImageClick = onImageClick,
+                onImageLongPress = onImageLongPress,
+                imageLoadFailureByUrl = imageLoadFailureByUrl,
+                onImageLoadStart = onImageLoadStart,
+                onImageLoadError = onImageLoadError,
+                onImageLoadSuccess = onImageLoadSuccess,
+                onImageRetry = onImageRetry,
+                enableSharedElement = enableSharedElement,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onUrlClick = onUrlClick,
+                onThreadUrlClick = onThreadUrlClick,
+                onBodyClick = onContentClick,
+            )
 
-        PostItemBody(
-            post = post,
-            bodyTextStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = bodyFontSize),
-            lineHeightEm = lineHeight,
-            searchQuery = searchQuery,
-            pressedUrl = interactionState.pressedUrl,
-            pressedReply = interactionState.pressedReply,
-            scope = scope,
-            onPressedUrlChange = { interactionState.pressedUrl = it },
-            onPressedReplyChange = { interactionState.pressedReply = it },
-            onContentPressedChange = { interactionState.isContentPressed = it },
-            onRequestMenu = { onRequestMenu(menuTarget) },
-            onReplyClick = onReplyClick,
-            onUrlClick = onUrlClick,
-            onThreadUrlClick = onThreadUrlClick,
-            onBodyClick = onContentClick,
-        )
-
-        PostItemMedia(
-            post = post,
-            transitionNamespace = transitionNamespace,
-            onImageClick = onImageClick,
-            onImageLongPress = onImageLongPress,
-            imageLoadFailureByUrl = imageLoadFailureByUrl,
-            onImageLoadStart = onImageLoadStart,
-            onImageLoadError = onImageLoadError,
-            onImageLoadSuccess = onImageLoadSuccess,
-            onImageRetry = onImageRetry,
-            enableSharedElement = enableSharedElement,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedVisibilityScope = animatedVisibilityScope
-        )
+            PostItemMedia(
+                post = post,
+                transitionNamespace = transitionNamespace,
+                onImageClick = onImageClick,
+                onImageLongPress = onImageLongPress,
+                imageLoadFailureByUrl = imageLoadFailureByUrl,
+                onImageLoadStart = onImageLoadStart,
+                onImageLoadError = onImageLoadError,
+                onImageLoadSuccess = onImageLoadSuccess,
+                onImageRetry = onImageRetry,
+                enableSharedElement = enableSharedElement,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
     }
 }
 
@@ -203,6 +276,104 @@ private fun ReplyCardPreview() {
                 onImageLongPress = { _, _ -> },
                 onRequestMenu = {},
                 onShowTextMenu = { _, _ -> },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Preview(showBackground = true, name = "Post with reply previews")
+@Composable
+private fun PostItemWithReplyPreviewsPreview() {
+    // --- Preview data ---
+    val body = ">>8-2147483647\n返信本文の一行目\n返信本文の二行目"
+    val replyTarget = ReplyTargetPreviewUiState(
+        lineIndexes = listOf(0),
+        lineStartOffset = 0,
+        lineEndOffset = 14,
+        lineBreakEndOffset = 15,
+        anchorLines = listOf(">>8-2147483647"),
+        candidates = listOf(
+            ReplyTargetCandidateUiModel(
+                postNumber = 8,
+                status = ReplyTargetCandidateStatus.AVAILABLE,
+                post = ReplyPreviewPostUiModel(
+                    postNumber = 8,
+                    name = "返信先の投稿者",
+                    id = "target-id",
+                    body = "返信先本文の一行目\n返信先本文の二行目",
+                    imageUrls = emptyList(),
+                ),
+            ),
+        ),
+        selectedCandidate = ReplyTargetCandidateUiModel(
+            postNumber = 8,
+            status = ReplyTargetCandidateStatus.AVAILABLE,
+            post = ReplyPreviewPostUiModel(
+                postNumber = 8,
+                name = "返信先の投稿者",
+                id = "target-id",
+                body = "返信先本文の一行目\n返信先本文の二行目",
+                imageUrls = emptyList(),
+            ),
+        ),
+        unavailableRanges = listOf(ReplyTargetUnavailableRange(9, Int.MAX_VALUE)),
+    )
+    val replySources = listOf(13, 14, 16).map { number ->
+        ReplyPreviewPostUiModel(
+            postNumber = number,
+            name = "返信者$number",
+            id = "source-id-$number",
+            body = "返信元レス$number の本文です。",
+            imageUrls = emptyList(),
+        )
+    }
+    val replyPreviewState = PostReplyPreviewUiState(
+        replyTargets = listOf(replyTarget),
+        replySourcePreviews = replySources,
+        replySourceNumbers = listOf(13, 14, 16, 18),
+        bodySegments = listOf(
+            PostBodySegment.ReplyTarget(replyTarget),
+            PostBodySegment.TextRange(startOffset = 15, endOffset = body.length),
+        ),
+    )
+
+    // --- Complete post rendering ---
+    SharedTransitionLayout {
+        AnimatedVisibility(visible = true) {
+            PostItem(
+                post = ThreadPostUiModel(
+                    header = ThreadPostUiModel.Header(
+                        name = "風吹けば名無し",
+                        email = "sage",
+                        date = "10/21(水) 14:32:10",
+                        id = "reply-post-id",
+                    ),
+                    body = ThreadPostUiModel.Body(content = body),
+                ),
+                postNum = 12,
+                idIndex = 1,
+                idTotal = 1,
+                headerTextScale = 0.85f,
+                bodyTextScale = 1f,
+                lineHeight = TextDisplaySettingsConstraints.DEFAULT_LINE_HEIGHT,
+                replyFromNumbers = replyPreviewState.replySourceNumbers,
+                replyPreviewState = replyPreviewState,
+                maxPostNumber = 20,
+                isMyPost = true,
+                searchQuery = "",
+                onReplyFromClick = {},
+                onReplyClick = {},
+                onIdClick = {},
+                onUrlClick = {},
+                onThreadUrlClick = {},
+                transitionNamespace = "preview-post-with-replies",
+                onImageClick = { _, _, _, _ -> },
+                onImageLongPress = { _, _ -> },
+                onRequestMenu = {},
+                onShowTextMenu = { _, _ -> },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this,
             )
         }
     }

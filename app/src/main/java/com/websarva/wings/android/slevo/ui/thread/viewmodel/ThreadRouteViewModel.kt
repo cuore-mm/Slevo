@@ -18,10 +18,13 @@ import com.websarva.wings.android.slevo.data.repository.NgRepository
 import com.websarva.wings.android.slevo.data.repository.PostHistoryRepository
 import com.websarva.wings.android.slevo.data.repository.PendingOwnPostRepository
 import com.websarva.wings.android.slevo.data.repository.SettingsRepository
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.repository.TabsRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadHistoryRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadReadStateRepository
+import com.websarva.wings.android.slevo.data.util.PostNgMatcher
+import com.websarva.wings.android.slevo.data.util.PostNgTarget
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkBottomSheetStateHolder
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
@@ -33,6 +36,9 @@ import com.websarva.wings.android.slevo.ui.tabs.model.ThreadTabInfo
 import com.websarva.wings.android.slevo.ui.tabs.session.ThreadSessionState
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.thread.state.PopupInfo
+import com.websarva.wings.android.slevo.ui.thread.state.PopupContentType
+import com.websarva.wings.android.slevo.ui.thread.state.PostReplyPreviewUiState
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadLoadingSource
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostGroup
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
@@ -59,6 +65,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -97,6 +105,9 @@ class ThreadRouteViewModel @Inject constructor(
 
     private val uiStateCache = mutableMapOf<String, StateFlow<ThreadUiState>>()
     private val contentStates = MutableStateFlow<Map<String, ThreadRouteContentState>>(emptyMap())
+    private val replyPreviewCache = mutableMapOf<String, ReplyPreviewCache>()
+    private val boardNonameCacheMutex = Mutex()
+    private val boardNonameBySettingUrl = mutableMapOf<String, String?>()
     private val initializationJobs = mutableMapOf<String, Job>()
     private val threadLoadJobs = mutableMapOf<String, Job>()
     private val postSuccessCollectJobs = mutableMapOf<String, Job>()
@@ -430,10 +441,18 @@ class ThreadRouteViewModel @Inject constructor(
 
     /** 返信元レス群をポップアップへ追加する。 */
     fun addPopupForReplyFrom(tabKey: String, baseOffset: IntOffset, replyNumbers: List<Int>) {
+        addPopupForReplyNumbers(tabKey, baseOffset, replyNumbers)
+    }
+
+    /** 複数安価または返信一覧から表示可能なレス群をポップアップへ追加する。 */
+    fun addPopupForReplyNumbers(tabKey: String, baseOffset: IntOffset, replyNumbers: List<Int>) {
         val state = uiStateFor(tabKey).value
         val posts = state.posts ?: return
-        val targetNumbers =
-            replyNumbers.filterNot { it in state.ngPostNumbers }.filter { it in 1..posts.size }
+        val targetNumbers = resolveRenderablePostNumbers(
+            postNumbers = replyNumbers,
+            postCount = posts.size,
+            ngPostNumbers = state.ngPostNumbers,
+        )
         if (targetNumbers.isEmpty()) {
             return
         }
@@ -450,20 +469,49 @@ class ThreadRouteViewModel @Inject constructor(
 
     /** 単一レスをポップアップへ追加する。 */
     fun addPopupForReplyNumber(tabKey: String, baseOffset: IntOffset, postNumber: Int) {
+        addPopupForReplyNumbers(tabKey, baseOffset, listOf(postNumber))
+    }
+
+    /** 取得済み返信先候補だけの一覧を表示する。 */
+    fun addPopupForReplyTargetNumbers(
+        tabKey: String,
+        baseOffset: IntOffset,
+        replyNumbers: List<Int>,
+    ) {
         val state = uiStateFor(tabKey).value
-        val posts = state.posts ?: return
-        if (postNumber !in 1..posts.size || postNumber in state.ngPostNumbers) {
-            return
-        }
+        val postCount = state.posts?.size ?: return
+        val targetNumbers = replyNumbers.distinct().filter { it in 1..postCount }
+        // Guard: 未取得範囲だけでは返信先一覧を作成しない。
+        if (targetNumbers.isEmpty()) return
         appendPopup(
             tabKey = tabKey,
             info = PopupInfo(
                 popupId = nextPopupId(tabKey),
-                postNumbers = listOf(postNumber),
+                postNumbers = targetNumbers,
                 offset = baseOffset,
-                rootNumbers = listOf(postNumber),
+                rootNumbers = targetNumbers.map { number -> state.treeRootMap[number] ?: number },
+                contentType = PopupContentType.REPLY_TARGETS,
             ),
         )
+    }
+
+    /** 同じスレッド内にある指定NGレスの一時開示状態を切り替える。 */
+    fun setReplyTargetDisclosure(
+        tabKey: String,
+        postNumber: Int,
+        revealed: Boolean,
+    ) {
+        val currentState = uiStateFor(tabKey).value
+        // Guard: NGでないレスの本文は一時開示状態に追加しない。
+        if (revealed && postNumber !in currentState.ngPostNumbers) return
+        updateContentState(tabKey) { content ->
+            val numbers = if (revealed) {
+                content.revealedReplyTargetNumbers + postNumber
+            } else {
+                content.revealedReplyTargetNumbers - postNumber
+            }
+            content.copy(revealedReplyTargetNumbers = numbers)
+        }
     }
 
     /** 指定 ID のレス群をポップアップへ追加する。 */
@@ -599,7 +647,8 @@ class ThreadRouteViewModel @Inject constructor(
             textSettingsFlow,
             settingsRepository.observeIsThreadMinimapScrollbarEnabled(),
             settingsRepository.observeGestureSettings(),
-        ) { textSettings, showMinimap, gestureSettings ->
+            settingsRepository.observeReplyPreviewSettings(),
+        ) { textSettings, showMinimap, gestureSettings, replyPreviewSettings ->
             ThreadRouteSettingsState(
                 textScale = textSettings.textScale,
                 isIndividualTextScale = textSettings.isIndividualTextScale,
@@ -608,6 +657,7 @@ class ThreadRouteViewModel @Inject constructor(
                 lineHeight = textSettings.lineHeight,
                 showMinimapScrollbar = showMinimap,
                 gestureSettings = gestureSettings,
+                replyPreviewSettings = replyPreviewSettings,
             )
         }
         val tabFlow =
@@ -756,7 +806,7 @@ class ThreadRouteViewModel @Inject constructor(
                 initialUnreadBoundaryInitialized = true,
             )
         }
-        boardRepository.fetchBoardNoname("${tab.boardUrl}SETTING.TXT")?.let { noname ->
+        fetchBoardNonameForBoard("${tab.boardUrl}SETTING.TXT")?.let { noname ->
             updateContentState(tab.id.value) { state ->
                 state.copy(boardInfo = state.boardInfo.copy(noname = noname))
             }
@@ -767,6 +817,23 @@ class ThreadRouteViewModel @Inject constructor(
         tabSessionStore.threadPostDialogController(tab.id.value)
             .prepareIdentityHistory(boardInfo.boardId)
     }
+
+    /** 板ごとの名無し名を一度取得し、取得失敗時も投稿名を隠さない状態を保つ。 */
+    private suspend fun fetchBoardNonameForBoard(settingUrl: String): String? =
+        boardNonameCacheMutex.withLock {
+            if (boardNonameBySettingUrl.containsKey(settingUrl)) {
+                return@withLock boardNonameBySettingUrl[settingUrl]
+            }
+            val noname = try {
+                boardRepository.fetchBoardNoname(settingUrl)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                logger.e(message = "Failed to fetch board default name", throwable = error)
+                null
+            }
+            boardNonameBySettingUrl[settingUrl] = noname
+            noname
+        }
 
     /** 読み込み開始状態を SessionState に反映する。 */
     private fun startThreadLoad(tabKey: String, source: ThreadLoadingSource) {
@@ -825,7 +892,7 @@ class ThreadRouteViewModel @Inject constructor(
         val activeImageUrls = deriveActiveImageUrls(derived.uiPosts)
         val prunedPopupStack = prunePopupStackWithoutRenderablePosts(
             popupStack = tabSessionStore.getThreadSessionState(ThreadId(tabKey)).popupStack,
-            posts = derived.uiPosts,
+            postCount = derived.uiPosts.size,
             ngPostNumbers = emptySet(),
         )
         updateThreadSessionState(tabKey) { session ->
@@ -978,16 +1045,73 @@ class ThreadRouteViewModel @Inject constructor(
         ngList: List<NgEntity>,
     ): ThreadUiState {
         val posts = content.posts
-        val compiledNg = compileNgs(ngList)
+        // --- Shared NG filtering and visible reply relations ---
+        val compiledNg = PostNgMatcher.compile(ngList)
         val ngPostNumbers = if (posts == null) {
             emptySet()
         } else {
-            deriveNgPostNumbers(posts, content.boardInfo.boardId, compiledNg)
+            PostNgMatcher.ignoredPostNumbers(
+                posts = posts.map { post ->
+                    PostNgTarget(
+                        id = post.header.id,
+                        name = post.header.name,
+                        content = post.body.content,
+                    )
+                },
+                boardId = content.boardInfo.boardId,
+                rules = compiledNg,
+            )
         }
+        val disclosureStateIsCurrent = content.ngPostNumbersSnapshot == ngPostNumbers &&
+            content.ngRulesSnapshot == ngList
+        if (!disclosureStateIsCurrent) {
+            // NGルールまたは対象レスの状態が変わった場合は、すべての開示を閉じる。
+            updateContentState(tab.id.value) { current ->
+                current.copy(
+                    revealedReplyTargetNumbers = emptySet(),
+                    ngPostNumbersSnapshot = ngPostNumbers,
+                    ngRulesSnapshot = ngList,
+                )
+            }
+        }
+        val visibleReplySourceMap = if (posts == null) {
+            emptyMap()
+        } else {
+            deriveVisibleReplySourceMap(
+                posts = posts,
+                replySourceMap = content.replySourceMap,
+                ngPostNumbers = ngPostNumbers,
+            )
+        }
+        val replyPreviewByPostNumber = if (posts != null && session.sortType == ThreadSortType.NUMBER &&
+            (settings.replyPreviewSettings.showReplyTarget || settings.replyPreviewSettings.showReplySource)
+        ) {
+            replyPreviewsFor(
+                tabKey = tab.id.value,
+                posts = posts,
+                visibleReplySourceMap = visibleReplySourceMap,
+                ngPostNumbers = ngPostNumbers,
+                defaultName = content.boardInfo.noname,
+                settings = settings.replyPreviewSettings,
+                myPostNumbers = content.myPostNumbers,
+            )
+        } else emptyMap()
+        // --- Popup and list-row derivation ---
         val popupStack = if (posts == null) {
             session.popupStack
         } else {
-            prunePopupStackWithoutRenderablePosts(session.popupStack, posts, ngPostNumbers)
+            prunePopupStackWithoutRenderablePosts(session.popupStack, posts.size, ngPostNumbers)
+        }
+        val validDisclosureNumbers = if (disclosureStateIsCurrent) {
+            content.revealedReplyTargetNumbers.intersect(ngPostNumbers)
+        } else {
+            emptySet()
+        }
+        if (validDisclosureNumbers != content.revealedReplyTargetNumbers) {
+            // NGでなくなったレスや対象一覧から消えたレスは開示集合から除去する。
+            updateContentState(tab.id.value) { current ->
+                current.copy(revealedReplyTargetNumbers = validDisclosureNumbers)
+            }
         }
         val visibleRowsResult = if (posts == null) {
             null
@@ -1002,11 +1126,12 @@ class ThreadRouteViewModel @Inject constructor(
                 latestArrivalGroupIndex = content.latestArrivalGroupIndex,
                 searchQuery = session.searchQuery,
                 ngPostNumbers = ngPostNumbers,
-                replySourceMap = content.replySourceMap,
+                visibleReplySourceMap = visibleReplySourceMap,
             )
         }
         val boardInfo = content.boardInfo.takeIf { it.url.isNotBlank() }
             ?: BoardInfo(tab.boardId, tab.boardName, tab.boardUrl)
+        // --- Route-level state assembly ---
         val threadInfo = content.threadInfo.takeIf { it.key.isNotBlank() }
             ?: ThreadInfo(
                 key = tab.threadKey,
@@ -1037,6 +1162,9 @@ class ThreadRouteViewModel @Inject constructor(
             idCountMap = content.idCountMap,
             idIndexList = content.idIndexList,
             replySourceMap = content.replySourceMap,
+            visibleReplySourceMap = visibleReplySourceMap,
+            replyPreviewByPostNumber = replyPreviewByPostNumber,
+            revealedReplyTargetNumbers = validDisclosureNumbers,
             ngPostNumbers = ngPostNumbers,
             imageLoadFailureByUrl = content.imageLoadFailureByUrl,
             imageLoadingUrls = content.imageLoadingUrls,
@@ -1127,38 +1255,6 @@ class ThreadRouteViewModel @Inject constructor(
             .toSet()
     }
 
-    /** NG定義を boardId + regex 形式に変換する。 */
-    private fun compileNgs(ngList: List<NgEntity>): List<Triple<Long?, Regex, com.websarva.wings.android.slevo.data.model.NgType>> {
-        return ngList.mapNotNull { ng ->
-            runCatching {
-                val regex = if (ng.isRegex) Regex(ng.pattern) else Regex(Regex.escape(ng.pattern))
-                Triple(ng.boardId, regex, ng.type)
-            }.getOrNull()
-        }
-    }
-
-    /** 投稿一覧に NG を適用して非表示番号集合を返す。 */
-    private fun deriveNgPostNumbers(
-        posts: List<ThreadPostUiModel>,
-        boardId: Long,
-        compiledNg: List<Triple<Long?, Regex, com.websarva.wings.android.slevo.data.model.NgType>>,
-    ): Set<Int> {
-        return posts.mapIndexedNotNull { index, post ->
-            val isNg = compiledNg.any { (targetBoardId, regex, type) ->
-                (targetBoardId == null || targetBoardId == boardId) && runCatching {
-                    val target = when (type) {
-                        com.websarva.wings.android.slevo.data.model.NgType.USER_ID -> post.header.id
-                        com.websarva.wings.android.slevo.data.model.NgType.USER_NAME -> post.header.name
-                        com.websarva.wings.android.slevo.data.model.NgType.WORD -> post.body.content
-                        else -> ""
-                    }
-                    regex.containsMatchIn(target)
-                }.getOrDefault(false)
-            }
-            if (isNg) index + 1 else null
-        }.toSet()
-    }
-
     /** 新着グループを差分更新する。 */
     private fun updatePostGroups(
         previousGroups: List<ThreadPostGroup>,
@@ -1186,22 +1282,9 @@ class ThreadRouteViewModel @Inject constructor(
         return "https://$host/test/read.cgi/$boardKey/$threadKey/"
     }
 
-    /** 表示不能になったポップアップを除外する。 */
-    private fun prunePopupStackWithoutRenderablePosts(
-        popupStack: List<PopupInfo>,
-        posts: List<ThreadPostUiModel>,
-        ngPostNumbers: Set<Int>,
-    ): List<PopupInfo> {
-        if (popupStack.isEmpty()) {
-            return popupStack
-        }
-        return popupStack.filter { info ->
-            info.postNumbers.any { number -> number in 1..posts.size && number !in ngPostNumbers }
-        }
-    }
-
     /** 閉じたタブのキャッシュと監視ジョブを解放する。 */
     private fun evictClosedTabs(openKeys: Set<String>) {
+        val cachedPreviewKeys = synchronized(replyPreviewCache) { replyPreviewCache.keys.toSet() }
         val trackedKeys = buildSet {
             addAll(uiStateCache.keys)
             addAll(contentStates.value.keys)
@@ -1209,6 +1292,7 @@ class ThreadRouteViewModel @Inject constructor(
             addAll(threadLoadJobs.keys)
             addAll(postSuccessCollectJobs.keys)
             addAll(myPostCollectJobs.keys)
+            addAll(cachedPreviewKeys)
         }
         trackedKeys.filterNot(openKeys::contains).forEach { key ->
             uiStateCache.remove(key)
@@ -1216,15 +1300,76 @@ class ThreadRouteViewModel @Inject constructor(
             threadLoadJobs.remove(key)?.cancel()
             postSuccessCollectJobs.remove(key)?.cancel()
             myPostCollectJobs.remove(key)?.cancel()
+            synchronized(replyPreviewCache) { replyPreviewCache.remove(key) }
         }
         contentStates.update { states -> states.filterKeys { it in openKeys } }
     }
+
+    /** 入力が変わったときだけ返信プレビューを再解析し、無関係なUI更新では結果を再利用する。 */
+    private fun replyPreviewsFor(
+        tabKey: String,
+        posts: List<ThreadPostUiModel>,
+        visibleReplySourceMap: Map<Int, List<Int>>,
+        ngPostNumbers: Set<Int>,
+        defaultName: String,
+        settings: ReplyPreviewSettings,
+        myPostNumbers: Set<Int>,
+    ): Map<Int, PostReplyPreviewUiState> =
+        synchronized(replyPreviewCache) {
+            val cached = replyPreviewCache[tabKey]
+            if (cached != null && cached.posts === posts &&
+                cached.replySourceMap == visibleReplySourceMap &&
+                cached.ngPostNumbers == ngPostNumbers && cached.defaultName == defaultName &&
+                cached.settings == settings && cached.myPostNumbers == myPostNumbers
+            ) {
+                return@synchronized cached.previews
+            }
+            val previews = ThreadReplyPreviewTransformer.derive(
+                posts = posts,
+                visibleReplySourceMap = visibleReplySourceMap,
+                ngPostNumbers = ngPostNumbers,
+                defaultName = defaultName,
+                settings = settings,
+                myPostNumbers = myPostNumbers,
+            )
+            replyPreviewCache[tabKey] = ReplyPreviewCache(
+                posts = posts,
+                replySourceMap = visibleReplySourceMap,
+                ngPostNumbers = ngPostNumbers,
+                defaultName = defaultName,
+                settings = settings,
+                myPostNumbers = myPostNumbers.toSet(),
+                previews = previews,
+            )
+            previews
+        }
 
     /** 指定 key のスレッドタブが現在も開いているかを返す。 */
     private fun isThreadTabOpen(tabKey: String): Boolean {
         return tabSessionStore.openThreadTabs.value.any { it.id.value == tabKey }
     }
 }
+
+/** レス番号候補から取得済みかつNGでない番号だけを順序維持・重複除去して返す。 */
+internal fun resolveRenderablePostNumbers(
+    postNumbers: List<Int>,
+    postCount: Int,
+    ngPostNumbers: Set<Int>,
+): List<Int> = postNumbers.asSequence()
+    .filter { it in 1..postCount && it !in ngPostNumbers }
+    .distinct()
+    .toList()
+
+/** 投稿・返信逆引き・NG・表示設定・自分の投稿に対応するプレビューを保持する。 */
+private data class ReplyPreviewCache(
+    val posts: List<ThreadPostUiModel>,
+    val replySourceMap: Map<Int, List<Int>>,
+    val ngPostNumbers: Set<Int>,
+    val defaultName: String,
+    val settings: ReplyPreviewSettings,
+    val myPostNumbers: Set<Int>,
+    val previews: Map<Int, PostReplyPreviewUiState>,
+)
 
 /** 投稿開始時にcaptureした境界を優先し、旧イベントには現在状態をfallbackとして使う。 */
 internal fun resolvePendingBaseResCount(
@@ -1299,6 +1444,9 @@ private data class ThreadRouteContentState(
     val myPostNumbers: Set<Int> = emptySet(),
     val imageLoadFailureByUrl: Map<String, ImageLoadFailureType> = emptyMap(),
     val imageLoadingUrls: Set<String> = emptySet(),
+    val revealedReplyTargetNumbers: Set<Int> = emptySet(),
+    val ngPostNumbersSnapshot: Set<Int> = emptySet(),
+    val ngRulesSnapshot: List<NgEntity> = emptyList(),
     val observedThreadHistoryId: Long? = null,
 )
 
@@ -1313,6 +1461,7 @@ private data class ThreadRouteSettingsState(
     val lineHeight: Float,
     val showMinimapScrollbar: Boolean,
     val gestureSettings: com.websarva.wings.android.slevo.data.model.GestureSettings,
+    val replyPreviewSettings: ReplyPreviewSettings,
 )
 
 /**

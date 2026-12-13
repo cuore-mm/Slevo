@@ -266,6 +266,8 @@ class PendingRestoreDataStoreWriter(
         prefs[SlevoPreferenceDataStores.THEME_MODE_KEY] = settings.themeMode
         prefs[SlevoPreferenceDataStores.TREE_SORT_KEY] = settings.isTreeSort
         prefs[SlevoPreferenceDataStores.THREAD_MINIMAP_SCROLLBAR_KEY] = settings.isThreadMinimapScrollbarEnabled
+        prefs[SlevoPreferenceDataStores.REPLY_TARGET_PREVIEW_KEY] = settings.isReplyTargetPreviewEnabled
+        prefs[SlevoPreferenceDataStores.REPLY_SOURCE_PREVIEW_KEY] = settings.isReplySourcePreviewEnabled
         prefs[SlevoPreferenceDataStores.TEXT_SCALE_KEY] = settings.textScale
         prefs[SlevoPreferenceDataStores.INDIVIDUAL_TEXT_SCALE_KEY] = settings.isIndividualTextScale
         prefs[SlevoPreferenceDataStores.HEADER_TEXT_SCALE_KEY] = settings.headerTextScale

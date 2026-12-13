@@ -105,12 +105,14 @@ class PendingRestoreDataStoreWriterTest {
                 BackupRestoreMapper.kebabCaseFromPascalCase(GestureDirection.Right.name) to "refresh",
                 BackupRestoreMapper.kebabCaseFromPascalCase(GestureDirection.Left.name) to "unknown-action",
             ),
-        )
+        ).copy(isReplyTargetPreviewEnabled = false, isReplySourcePreviewEnabled = true)
 
         writer.applySettingsToPreferences(prefs, settings)
 
         assertEquals("dark", prefs[SlevoPreferenceDataStores.THEME_MODE_KEY])
         assertEquals(false, prefs[SlevoPreferenceDataStores.TREE_SORT_KEY])
+        assertEquals(false, prefs[SlevoPreferenceDataStores.REPLY_TARGET_PREVIEW_KEY])
+        assertEquals(true, prefs[SlevoPreferenceDataStores.REPLY_SOURCE_PREVIEW_KEY])
         assertEquals(
             GestureAction.Refresh.name,
             prefs[SlevoPreferenceDataStores.GESTURE_ACTION_KEYS.getValue(GestureDirection.Right)],

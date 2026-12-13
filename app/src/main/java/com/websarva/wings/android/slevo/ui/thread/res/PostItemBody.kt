@@ -1,9 +1,13 @@
 package com.websarva.wings.android.slevo.ui.thread.res
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -25,16 +31,24 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
+import com.websarva.wings.android.slevo.data.model.ReplyInfo
+import com.websarva.wings.android.slevo.data.util.ReplyAnchorParser
+import com.websarva.wings.android.slevo.ui.common.transition.ImageReplyPreviewType
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.thread.item.rememberHighlightedText
-import com.websarva.wings.android.slevo.data.model.ReplyInfo
+import com.websarva.wings.android.slevo.ui.thread.state.PostBodySegment
+import com.websarva.wings.android.slevo.ui.thread.state.PostReplyPreviewUiState
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyPreviewPostUiModel
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateUiModel
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetPreviewUiState
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetUnavailableRange
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
-import com.websarva.wings.android.slevo.ui.util.rememberUrlAnnotatedString
+import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
 import com.websarva.wings.android.slevo.ui.util.ResolvedUrl
+import com.websarva.wings.android.slevo.ui.util.rememberUrlAnnotatedString
 import com.websarva.wings.android.slevo.ui.util.resolveUrl
 import kotlinx.coroutines.CoroutineScope
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 
 private const val BodyUrlTag = "URL"
 private const val BodyReplyTag = "REPLY"
@@ -58,6 +72,7 @@ private data class BodyHit(
 internal fun PostItemBody(
     post: ThreadPostUiModel,
     bodyTextStyle: TextStyle,
+    headerTextScale: Float,
     lineHeightEm: Float,
     searchQuery: String,
     pressedUrl: String?,
@@ -68,6 +83,24 @@ internal fun PostItemBody(
     onContentPressedChange: (Boolean) -> Unit,
     onRequestMenu: () -> Unit,
     onReplyClick: ((Int) -> Unit)?,
+    onReplyNumbersClick: ((List<Int>) -> Unit)?,
+    revealedReplyTargetNumbers: Set<Int> = emptySet(),
+    onReplyTargetClick: ((Int) -> Unit)? = null,
+    onReplyTargetNumbersClick: ((List<Int>) -> Unit)? = null,
+    onReplyTargetDisclosureChange: ((Int, Boolean) -> Unit)? = null,
+    maxPostNumber: Int,
+    replyPreviewState: PostReplyPreviewUiState?,
+    transitionNamespace: String,
+    onImageClick: (String, List<String>, Int, String) -> Unit,
+    onImageLongPress: (String, List<String>) -> Unit,
+    imageLoadFailureByUrl: Map<String, ImageLoadFailureType>,
+    onImageLoadStart: (String) -> Unit,
+    onImageLoadError: (String, ImageLoadFailureType) -> Unit,
+    onImageLoadSuccess: (String) -> Unit,
+    onImageRetry: (String) -> Unit,
+    enableSharedElement: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
     onUrlClick: (String) -> Unit,
     onThreadUrlClick: (AppRoute.Thread) -> Unit,
     onBodyClick: (() -> Unit)? = null,
@@ -79,7 +112,7 @@ internal fun PostItemBody(
     val annotatedText = rememberUrlAnnotatedString(
         text = post.body.content,
         pressedUrl = pressedUrl,
-        pressedReply = pressedReply
+        pressedReply = pressedReply,
     )
     val highlightBackground = MaterialTheme.colorScheme.tertiaryContainer
     val highlightedText = rememberHighlightedText(
@@ -88,9 +121,6 @@ internal fun PostItemBody(
         searchQuery = searchQuery,
         highlightColor = highlightBackground
     )
-
-    // --- レイアウト参照 ---
-    var contentLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     Column(horizontalAlignment = Alignment.Start) {
         // --- BEアイコン ---
@@ -101,10 +131,123 @@ internal fun PostItemBody(
                 modifier = Modifier.size(32.dp)
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            modifier = Modifier.postBodyGestures(
-                highlightedText = highlightedText,
+        // --- Offset-preserving text and reply-preview segments ---
+        val bodySegments = replyPreviewState?.bodySegments?.takeIf { it.isNotEmpty() }
+            ?: listOf(PostBodySegment.TextRange(0, post.body.content.length))
+        bodySegments.forEach { segment ->
+            when (segment) {
+                is PostBodySegment.TextRange -> {
+                    val start = segment.startOffset.coerceIn(0, post.body.content.length)
+                    val end = segment.endOffset.coerceIn(start, post.body.content.length)
+                    if (start < end) {
+                        PostBodyTextSegment(
+                            text = highlightedText.subSequence(start, end),
+                            bodyTextStyle = bodyTextStyle,
+                            lineHeightEm = lineHeightEm,
+                            scope = scope,
+                            haptic = haptic,
+                            onPressedUrlChange = onPressedUrlChange,
+                            onPressedReplyChange = onPressedReplyChange,
+                            onContentPressedChange = onContentPressedChange,
+                            onRequestMenu = onRequestMenu,
+                            onReplyClick = onReplyClick,
+                            onReplyNumbersClick = onReplyNumbersClick,
+                            maxPostNumber = maxPostNumber,
+                            onUrlClick = onUrlClick,
+                            onThreadUrlClick = onThreadUrlClick,
+                            onBodyClick = onBodyClick,
+                        )
+                    }
+                }
+
+                is PostBodySegment.ReplyTarget -> {
+                    val target = segment.preview
+                    val transitionScope = sharedTransitionScope ?: return@forEach
+                    val visibilityScope = animatedVisibilityScope ?: return@forEach
+                    val selected = target.selectedCandidate
+                    val openCandidates = {
+                        onReplyTargetNumbersClick?.invoke(target.referencedNumbers)
+                            ?: onReplyNumbersClick?.invoke(target.referencedNumbers)
+                    }
+                    val selectedPost = selected?.post?.takeIf {
+                        selected.status != ReplyTargetCandidateStatus.UNAVAILABLE
+                    }
+                    val isNgTarget = selectedPost != null && selected?.status == ReplyTargetCandidateStatus.NG
+                    val isRevealed = selected?.postNumber in revealedReplyTargetNumbers
+                    ReplyTargetPreviewCard(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        post = selectedPost,
+                        hostNamespace = transitionNamespace,
+                        overflowCount = target.overflowCount,
+                        overflowNumbers = target.referencedNumbers,
+                        unavailableRanges = target.unavailableRanges,
+                        footerState = target.footerState,
+                        // 切り替え中の旧ヘッダーにも操作を残し、フェード中の高さを保つ。
+                        onHide = if (isNgTarget) {
+                            { selected?.let { onReplyTargetDisclosureChange?.invoke(it.postNumber, false) } }
+                        } else null,
+                        isNgHidden = isNgTarget && !isRevealed,
+                        onReveal = if (isNgTarget) {
+                            { selected?.let { onReplyTargetDisclosureChange?.invoke(it.postNumber, true) } }
+                        } else null,
+                        headerTextScale = headerTextScale,
+                        bodyTextScale = bodyTextStyle.fontSize.value /
+                                MaterialTheme.typography.bodyMedium.fontSize.value,
+                        lineHeightEm = lineHeightEm,
+                        onOpenPost = {
+                            selected?.let {
+                                if (onReplyTargetClick != null) {
+                                    onReplyTargetClick(it.postNumber)
+                                } else {
+                                    onReplyClick?.invoke(it.postNumber)
+                                }
+                            }
+                        },
+                        onOpenOverflow = { openCandidates() },
+                        onImageClick = onImageClick,
+                        onImageLongPress = onImageLongPress,
+                        imageLoadFailureByUrl = imageLoadFailureByUrl,
+                        onImageLoadStart = onImageLoadStart,
+                        onImageLoadError = onImageLoadError,
+                        onImageLoadSuccess = onImageLoadSuccess,
+                        onImageRetry = onImageRetry,
+                        enableSharedElement = enableSharedElement,
+                        sharedTransitionScope = transitionScope,
+                        animatedVisibilityScope = visibilityScope,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 本文の一範囲を元の注釈・タップ・長押し操作付きで描画する。 */
+@Composable
+private fun PostBodyTextSegment(
+    text: AnnotatedString,
+    bodyTextStyle: TextStyle,
+    lineHeightEm: Float,
+    scope: CoroutineScope,
+    haptic: HapticFeedback,
+    onPressedUrlChange: (String?) -> Unit,
+    onPressedReplyChange: (String?) -> Unit,
+    onContentPressedChange: (Boolean) -> Unit,
+    onRequestMenu: () -> Unit,
+    onReplyClick: ((Int) -> Unit)?,
+    onReplyNumbersClick: ((List<Int>) -> Unit)?,
+    maxPostNumber: Int,
+    onUrlClick: (String) -> Unit,
+    onThreadUrlClick: (AppRoute.Thread) -> Unit,
+    onBodyClick: (() -> Unit)?,
+) {
+    // --- Segment-local hit-test layout ---
+    var contentLayout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    // --- Existing annotated text interactions ---
+    Text(
+        modifier = Modifier
+            .fillMaxWidth()
+            .postBodyGestures(
+                highlightedText = text,
                 layoutProvider = { contentLayout },
                 scope = scope,
                 haptic = haptic,
@@ -113,17 +256,17 @@ internal fun PostItemBody(
                 onContentPressedChange = onContentPressedChange,
                 onRequestMenu = onRequestMenu,
                 onReplyClick = onReplyClick,
+                onReplyNumbersClick = onReplyNumbersClick,
+                maxPostNumber = maxPostNumber,
                 onUrlClick = onUrlClick,
                 onThreadUrlClick = onThreadUrlClick,
                 onBodyClick = onBodyClick,
             ),
-            // --- テキスト描画 ---
-            text = highlightedText,
-            style = bodyTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
-            lineHeight = lineHeightEm.em,
-            onTextLayout = { contentLayout = it }
-        )
-    }
+        text = text,
+        style = bodyTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+        lineHeight = lineHeightEm.em,
+        onTextLayout = { contentLayout = it },
+    )
 }
 
 /**
@@ -160,6 +303,8 @@ private fun Modifier.postBodyGestures(
     onContentPressedChange: (Boolean) -> Unit,
     onRequestMenu: () -> Unit,
     onReplyClick: ((Int) -> Unit)?,
+    onReplyNumbersClick: ((List<Int>) -> Unit)?,
+    maxPostNumber: Int,
     onUrlClick: (String) -> Unit,
     onThreadUrlClick: (AppRoute.Thread) -> Unit,
     onBodyClick: (() -> Unit)?,
@@ -210,7 +355,16 @@ private fun Modifier.postBodyGestures(
                             onUrlClick(url)
                         }
                     }
-                    hit.reply?.toIntOrNull()?.let { onReplyClick?.invoke(it) }
+                    hit.reply?.let { anchor ->
+                        val numbers = ReplyAnchorParser.extractReferencedNumbers(
+                            content = if (anchor.startsWith(">>")) anchor else ">>$anchor",
+                            maxPostNumber = maxPostNumber,
+                        )
+                        when {
+                            numbers.size == 1 -> onReplyClick?.invoke(numbers.single())
+                            numbers.size > 1 -> onReplyNumbersClick?.invoke(numbers)
+                        }
+                    }
                     if (hit.url == null && hit.reply == null) {
                         onBodyClick?.invoke()
                     }
@@ -305,6 +459,7 @@ private fun PostItemBodyPreview() {
             ),
         ),
         bodyTextStyle = MaterialTheme.typography.bodyMedium,
+        headerTextScale = 1f,
         lineHeightEm = 1.4f,
         searchQuery = "本文",
         pressedUrl = pressedUrl,
@@ -315,7 +470,218 @@ private fun PostItemBodyPreview() {
         onContentPressedChange = {},
         onRequestMenu = {},
         onReplyClick = {},
+        onReplyNumbersClick = {},
+        maxPostNumber = 1,
+        replyPreviewState = null,
+        transitionNamespace = "preview-post",
+        onImageClick = { _, _, _, _ -> },
+        onImageLongPress = { _, _ -> },
+        imageLoadFailureByUrl = emptyMap(),
+        onImageLoadStart = {},
+        onImageLoadError = { _, _ -> },
+        onImageLoadSuccess = {},
+        onImageRetry = {},
+        enableSharedElement = false,
+        sharedTransitionScope = null,
+        animatedVisibilityScope = null,
         onUrlClick = {},
         onThreadUrlClick = {},
     )
+}
+
+@Preview(showBackground = true, name = "Post body with reply target preview")
+@Composable
+private fun PostItemBodyWithReplyTargetPreview() {
+    // --- Preview content and target state ---
+    val body = ">>12-2147483647\n返信本文の一行目\n返信本文の二行目"
+    val replyTarget = ReplyTargetPreviewUiState(
+        lineIndexes = listOf(0),
+        lineStartOffset = 0,
+        lineEndOffset = 15,
+        lineBreakEndOffset = 16,
+        anchorLines = listOf(">>12-2147483647"),
+        candidates = listOf(
+            ReplyTargetCandidateUiModel(
+                postNumber = 12,
+                status = ReplyTargetCandidateStatus.AVAILABLE,
+                post = ReplyPreviewPostUiModel(
+                    postNumber = 12,
+                    name = "返信先の投稿者",
+                    id = "target-id",
+                    body = "返信先本文の一行目\n返信先本文の二行目",
+                    imageUrls = emptyList(),
+                ),
+            ),
+        ),
+        selectedCandidate = ReplyTargetCandidateUiModel(
+            postNumber = 12,
+            status = ReplyTargetCandidateStatus.AVAILABLE,
+            post = ReplyPreviewPostUiModel(
+                postNumber = 12,
+                name = "返信先の投稿者",
+                id = "target-id",
+                body = "返信先本文の一行目\n返信先本文の二行目",
+                imageUrls = emptyList(),
+            ),
+        ),
+        unavailableRanges = listOf(ReplyTargetUnavailableRange(13, Int.MAX_VALUE)),
+    )
+    val replyPreviewState = PostReplyPreviewUiState(
+        replyTargets = listOf(replyTarget),
+        bodySegments = listOf(
+            PostBodySegment.ReplyTarget(replyTarget),
+            PostBodySegment.TextRange(startOffset = 16, endOffset = body.length),
+        ),
+    )
+
+    // --- Body composition with shared-transition scopes ---
+    SharedTransitionLayout {
+        AnimatedVisibility(visible = true) {
+            PostItemBody(
+                post = ThreadPostUiModel(
+                    header = ThreadPostUiModel.Header(
+                        name = "風吹けば名無し",
+                        email = "sage",
+                        date = "2025/12/16(火) 12:34:56.78",
+                        id = "reply-post-id",
+                    ),
+                    body = ThreadPostUiModel.Body(content = body),
+                    meta = ThreadPostUiModel.Meta(
+                        urlFlags = ReplyInfo.HAS_OTHER_URL or ReplyInfo.HAS_THREAD_URL,
+                    ),
+                ),
+                bodyTextStyle = MaterialTheme.typography.bodyMedium,
+                headerTextScale = 1f,
+                lineHeightEm = 1.4f,
+                searchQuery = "",
+                pressedUrl = null,
+                pressedReply = null,
+                scope = rememberCoroutineScope(),
+                onPressedUrlChange = {},
+                onPressedReplyChange = {},
+                onContentPressedChange = {},
+                onRequestMenu = {},
+                onReplyClick = {},
+                onReplyNumbersClick = {},
+                maxPostNumber = 20,
+                replyPreviewState = replyPreviewState,
+                transitionNamespace = "preview-post-body-with-reply-target",
+                onImageClick = { _, _, _, _ -> },
+                onImageLongPress = { _, _ -> },
+                imageLoadFailureByUrl = emptyMap(),
+                onImageLoadStart = {},
+                onImageLoadError = { _, _ -> },
+                onImageLoadSuccess = {},
+                onImageRetry = {},
+                enableSharedElement = false,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this,
+                onUrlClick = {},
+                onThreadUrlClick = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Multiple reply target lines and NG state")
+@Composable
+private fun PostItemBodyWithMultipleReplyTargetsPreview() {
+    val body = ">>1 >>10-2147483647\nmiddle\n>>8"
+    val ngCandidate = ReplyTargetCandidateUiModel(
+        postNumber = 1,
+        status = ReplyTargetCandidateStatus.NG,
+        post = ReplyPreviewPostUiModel(
+            postNumber = 1,
+            name = "",
+            id = "hidden-id",
+            body = "NG本文は初期表示しません",
+            imageUrls = emptyList(),
+        ),
+    )
+    val normalCandidate = ReplyTargetCandidateUiModel(
+        postNumber = 8,
+        status = ReplyTargetCandidateStatus.AVAILABLE,
+        post = ReplyPreviewPostUiModel(
+            postNumber = 8,
+            name = "返信先の投稿者",
+            id = "target-id",
+            body = "取得済み返信先の本文です。",
+            imageUrls = emptyList(),
+        ),
+    )
+    val ngTarget = ReplyTargetPreviewUiState(
+        lineIndexes = listOf(0),
+        lineStartOffset = 0,
+        lineEndOffset = 19,
+        lineBreakEndOffset = 20,
+        anchorLines = listOf(">>1 >>10-2147483647"),
+        candidates = listOf(ngCandidate),
+        selectedCandidate = ngCandidate,
+        unavailableRanges = listOf(ReplyTargetUnavailableRange(10, Int.MAX_VALUE)),
+    )
+    val normalTarget = ReplyTargetPreviewUiState(
+        lineIndexes = listOf(2),
+        lineStartOffset = 27,
+        lineEndOffset = 30,
+        lineBreakEndOffset = 30,
+        anchorLines = listOf(">>8"),
+        candidates = listOf(normalCandidate),
+        selectedCandidate = normalCandidate,
+        unavailableRanges = emptyList(),
+    )
+    val state = PostReplyPreviewUiState(
+        replyTargets = listOf(ngTarget, normalTarget),
+        bodySegments = listOf(
+            PostBodySegment.ReplyTarget(ngTarget),
+            PostBodySegment.TextRange(startOffset = 20, endOffset = 26),
+            PostBodySegment.ReplyTarget(normalTarget),
+        ),
+    )
+
+    SharedTransitionLayout {
+        AnimatedVisibility(visible = true) {
+            PostItemBody(
+                post = ThreadPostUiModel(
+                    header = ThreadPostUiModel.Header(
+                        name = "風吹けば名無し",
+                        email = "",
+                        date = "2026/10/22",
+                        id = "host-id",
+                    ),
+                    body = ThreadPostUiModel.Body(content = body),
+                ),
+                bodyTextStyle = MaterialTheme.typography.bodyMedium,
+                headerTextScale = 1f,
+                lineHeightEm = 1.25f,
+                searchQuery = "",
+                pressedUrl = null,
+                pressedReply = null,
+                scope = rememberCoroutineScope(),
+                onPressedUrlChange = {},
+                onPressedReplyChange = {},
+                onContentPressedChange = {},
+                onRequestMenu = {},
+                onReplyClick = {},
+                onReplyNumbersClick = {},
+                onReplyTargetClick = {},
+                onReplyTargetNumbersClick = { _ -> },
+                onReplyTargetDisclosureChange = { _, _ -> },
+                maxPostNumber = 9,
+                replyPreviewState = state,
+                transitionNamespace = "preview-post-body-multiple-targets",
+                onImageClick = { _, _, _, _ -> },
+                onImageLongPress = { _, _ -> },
+                imageLoadFailureByUrl = emptyMap(),
+                onImageLoadStart = {},
+                onImageLoadError = { _, _ -> },
+                onImageLoadSuccess = {},
+                onImageRetry = {},
+                enableSharedElement = false,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this,
+                onUrlClick = {},
+                onThreadUrlClick = {},
+            )
+        }
+    }
 }

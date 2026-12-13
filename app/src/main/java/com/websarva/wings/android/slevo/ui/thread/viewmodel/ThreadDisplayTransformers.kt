@@ -33,6 +33,24 @@ internal data class TreePopupSelection(
  * IDの総数・通番・返信元の逆引きを同時に算出する。
  */
 internal fun deriveReplyMaps(posts: List<ThreadPostUiModel>): Triple<Map<String, Int>, List<Int>, Map<Int, List<Int>>> {
+    val (idCountMap, idIndexList) = deriveThreadIdStats(posts)
+    // --- 返信元マップ ---
+    val replySourceMap = run {
+        val map = mutableMapOf<Int, MutableList<Int>>()
+        posts.forEachIndexed { idx, reply ->
+            ReplyAnchorParser.extractReferencedNumbers(reply.body.content, posts.size).forEach { num ->
+                if (num in 1..posts.size) {
+                    map.getOrPut(num) { mutableListOf() }.add(idx + 1)
+                }
+            }
+        }
+        map.mapValues { it.value.toList() }
+    }
+    return Triple(idCountMap, idIndexList, replySourceMap)
+}
+
+/** 全投稿のID別総数と、投稿順に対応する同一ID内の通番を返す。 */
+internal fun deriveThreadIdStats(posts: List<ThreadPostUiModel>): Pair<Map<String, Int>, List<Int>> {
     // --- ID集計 ---
     val idCountMap = posts.groupingBy { it.header.id }.eachCount()
     // --- ID通番 ---
@@ -45,20 +63,23 @@ internal fun deriveReplyMaps(posts: List<ThreadPostUiModel>): Triple<Map<String,
             idx
         }
     }
-    // --- 返信元マップ ---
-    val replySourceMap = run {
-        val map = mutableMapOf<Int, MutableList<Int>>()
-        posts.forEachIndexed { idx, reply ->
-            ReplyAnchorParser.extractReferencedNumbers(reply.body.content).forEach { num ->
-                if (num in 1..posts.size) {
-                    map.getOrPut(num) { mutableListOf() }.add(idx + 1)
-                }
-            }
-        }
-        map.mapValues { it.value.toList() }
-    }
-    return Triple(idCountMap, idIndexList, replySourceMap)
+    return idCountMap to idIndexList
 }
+
+/** 存在しNGでない返信レスだけを番号順に保持する表示用逆引きマップを作る。 */
+internal fun deriveVisibleReplySourceMap(
+    posts: List<ThreadPostUiModel>,
+    replySourceMap: Map<Int, List<Int>>,
+    ngPostNumbers: Set<Int>,
+): Map<Int, List<Int>> = replySourceMap.mapNotNull { (targetNumber, replyNumbers) ->
+    if (targetNumber !in 1..posts.size) return@mapNotNull null
+    val visibleReplyNumbers = replyNumbers.asSequence()
+        .filter { it in 1..posts.size && it !in ngPostNumbers }
+        .distinct()
+        .sorted()
+        .toList()
+    if (visibleReplyNumbers.isEmpty()) null else targetNumber to visibleReplyNumbers
+}.toMap()
 
 /**
  * 投稿一覧からツリー順と深さマップを生成する。
@@ -73,7 +94,11 @@ internal fun deriveTreeOrder(posts: List<ThreadPostUiModel>): Pair<List<Int>, Ma
     posts.forEachIndexed { idx, reply ->
         val current = idx + 1
         val p = if (reply.body.content.startsWith(">>")) {
-            ReplyAnchorParser.extractReferencedNumbers(reply.body.content).firstOrNull()
+            ReplyAnchorParser.parseAnchors(reply.body.content)
+                .firstOrNull()
+                ?.ranges
+                ?.firstOrNull()
+                ?.first
         } else {
             null
         }

@@ -56,6 +56,11 @@ fun LazyListScope.threadPostListContent(
     onRequestTreePopup: (postNumber: Int, baseOffset: IntOffset) -> Unit,
     onAddPopupForReplyFrom: (replyNumbers: List<Int>, baseOffset: IntOffset) -> Unit,
     onAddPopupForReplyNumber: (postNumber: Int, baseOffset: IntOffset) -> Unit,
+    onAddPopupForReplyTargetNumbers: (
+        replyNumbers: List<Int>,
+        baseOffset: IntOffset,
+    ) -> Unit = { _, _ -> },
+    onReplyTargetDisclosureChange: (Int, Boolean) -> Unit = { _, _ -> },
     onAddPopupForId: (id: String, baseOffset: IntOffset) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -120,6 +125,12 @@ fun LazyListScope.threadPostListContent(
                 postNum = postNum,
                 idIndex = uiState.idIndexList.getOrElse(index) { 1 },
                 idTotal = if (post.header.id.isBlank()) 1 else uiState.idCountMap[post.header.id] ?: 1,
+                maxPostNumber = uiState.posts?.size ?: 0,
+                replyPreviewState = if (uiState.sortType == ThreadSortType.NUMBER) {
+                    uiState.replyPreviewByPostNumber[postNum]
+                } else {
+                    null
+                },
                 headerTextScale = if (uiState.isIndividualTextScale) {
                     uiState.headerTextScale
                 } else {
@@ -136,7 +147,8 @@ fun LazyListScope.threadPostListContent(
                     TextDisplaySettingsConstraints.DEFAULT_LINE_HEIGHT
                 },
                 indentWidth = indent,
-                replyFromNumbers = uiState.replySourceMap[postNum] ?: emptyList(),
+                replyFromNumbers = uiState.visibleReplySourceMap[postNum] ?: emptyList(),
+                revealedReplyTargetNumbers = uiState.revealedReplyTargetNumbers,
                 isMyPost = postNum in uiState.myPostNumbers,
                 dimmed = display.dimmed,
                 searchQuery = uiState.searchQuery,
@@ -167,6 +179,15 @@ fun LazyListScope.threadPostListContent(
                     val offset = resolvePopupBaseOffset(itemOffset.value, popupStack)
                     onAddPopupForReplyNumber(num, offset)
                 },
+                onReplyTargetClick = { num ->
+                    val offset = resolvePopupBaseOffset(itemOffset.value, popupStack)
+                    onAddPopupForReplyTargetNumbers(listOf(num), offset)
+                },
+                onReplyTargetNumbersClick = { numbers ->
+                    val offset = resolvePopupBaseOffset(itemOffset.value, popupStack)
+                    onAddPopupForReplyTargetNumbers(numbers, offset)
+                },
+                onReplyTargetDisclosureChange = onReplyTargetDisclosureChange,
                 onIdClick = { id ->
                     val offset = resolvePopupBaseOffset(itemOffset.value, popupStack)
                     onAddPopupForId(id, offset)

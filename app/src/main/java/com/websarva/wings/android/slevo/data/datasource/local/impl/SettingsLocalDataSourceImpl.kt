@@ -6,6 +6,7 @@ import com.websarva.wings.android.slevo.data.datasource.local.SettingsLocalDataS
 import com.websarva.wings.android.slevo.data.model.GestureAction
 import com.websarva.wings.android.slevo.data.model.GestureDirection
 import com.websarva.wings.android.slevo.data.model.GestureSettings
+import com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings
 import com.websarva.wings.android.slevo.data.model.ThemeMode
 import com.websarva.wings.android.slevo.data.model.TextDisplaySettingsConstraints
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -57,6 +58,22 @@ class SettingsLocalDataSourceImpl @Inject constructor(
         dataStore.edit { prefs ->
             prefs[SlevoPreferenceDataStores.THREAD_MINIMAP_SCROLLBAR_KEY] = enabled
         }
+    }
+
+    override fun observeReplyPreviewSettings(): Flow<ReplyPreviewSettings> =
+        dataStore.data.map { prefs ->
+            ReplyPreviewSettings(
+                showReplyTarget = prefs[SlevoPreferenceDataStores.REPLY_TARGET_PREVIEW_KEY] ?: true,
+                showReplySource = prefs[SlevoPreferenceDataStores.REPLY_SOURCE_PREVIEW_KEY] ?: true,
+            )
+        }
+
+    override suspend fun setReplyTargetPreviewEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[SlevoPreferenceDataStores.REPLY_TARGET_PREVIEW_KEY] = enabled }
+    }
+
+    override suspend fun setReplySourcePreviewEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[SlevoPreferenceDataStores.REPLY_SOURCE_PREVIEW_KEY] = enabled }
     }
 
     override fun observeTextScale(): Flow<Float> =

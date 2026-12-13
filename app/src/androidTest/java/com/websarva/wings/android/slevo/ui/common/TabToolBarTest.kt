@@ -8,14 +8,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performLongClick
-import androidx.compose.ui.test.fetchSemanticsNode
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
@@ -113,7 +112,7 @@ class TabToolBarTest {
         composeRule.onNodeWithTag("actions-row").assertExists()
     }
 
-    /** 展開時は固定高108dpへタイトル行と下段アクション行を収めることを確認する。 */
+    /** 展開時は108dpの内容とnavigation bar insetを含む高さへ収まることを確認する。 */
     @Test
     fun expandedToolbar_displaysTitleAndActionRowsWithinHeight() {
         composeRule.setContent {
@@ -138,11 +137,11 @@ class TabToolBarTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("tab-toolbar").assertHeightIsEqualTo(108.dp)
+        composeRule.onNodeWithTag("tab-toolbar").assertHeightIsEqualTo(132.dp)
         composeRule.onNodeWithContentDescription("タブ一覧を開く").assertDoesNotExist()
     }
 
-    /** 縮退時は下段アクションを構成せず、タイトル行を56dp内へ収めることを確認する。 */
+    /** 縮退時は56dpの内容とnavigation bar insetを含む高さへ収まることを確認する。 */
     @Test
     fun collapsedToolbar_fitsWithinHeight() {
         composeRule.setContent {
@@ -167,7 +166,7 @@ class TabToolBarTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("tab-toolbar").assertHeightIsEqualTo(56.dp)
+        composeRule.onNodeWithTag("tab-toolbar").assertHeightIsEqualTo(80.dp)
         composeRule.onNodeWithContentDescription("タブ一覧を開く").assertDoesNotExist()
     }
 
@@ -252,7 +251,7 @@ class TabToolBarTest {
         }
 
         composeRule.onNodeWithTag("title-card").performClick()
-        composeRule.onNodeWithTag("title-card").performLongClick()
+        composeRule.onNodeWithTag("title-card").performTouchInput { longClick() }
         composeRule.onNodeWithContentDescription("ブックマーク").performClick()
         composeRule.onNodeWithContentDescription("更新").performClick()
 

@@ -493,6 +493,10 @@ class BackupRestoreRepositoryTest {
         override suspend fun setTreeSort(enabled: Boolean) {}
         override fun observeIsThreadMinimapScrollbarEnabled(): Flow<Boolean> = flowOf(true)
         override suspend fun setThreadMinimapScrollbarEnabled(enabled: Boolean) {}
+        override fun observeReplyPreviewSettings() =
+            flowOf(com.websarva.wings.android.slevo.data.model.ReplyPreviewSettings())
+        override suspend fun setReplyTargetPreviewEnabled(enabled: Boolean) {}
+        override suspend fun setReplySourcePreviewEnabled(enabled: Boolean) {}
         override fun observeTextScale(): Flow<Float> = flowOf(1.0f)
         override suspend fun setTextScale(scale: Float) {}
         override fun observeIsIndividualTextScale(): Flow<Boolean> = flowOf(false)

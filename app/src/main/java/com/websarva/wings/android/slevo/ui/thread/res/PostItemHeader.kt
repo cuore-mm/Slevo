@@ -1,11 +1,25 @@
 package com.websarva.wings.android.slevo.ui.thread.res
 
+import android.R.attr.contentDescription
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,13 +27,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,11 +45,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.NgType
-import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
 import com.websarva.wings.android.slevo.ui.theme.idColor
 import com.websarva.wings.android.slevo.ui.theme.replyCountColor
+import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
 import kotlinx.coroutines.CoroutineScope
 import java.time.LocalDate
 import java.util.Calendar
@@ -65,6 +85,56 @@ internal data class PostHeaderUiModel(
         get() = if (idTotal > 1) "${header.id} ($idIndex/$idTotal)" else header.id
 }
 
+/** NG返信先の一時開示を切り替える控えめな操作ボタンを表示する。 */
+@Composable
+internal fun ReplyTargetDisclosureAction(
+    postNumber: Int,
+    isRevealed: Boolean,
+    onClick: () -> Unit,
+) {
+    // --- Accessible action label ---
+    val actionDescription = stringResource(
+        if (isRevealed) {
+            R.string.reply_preview_hide_target
+        } else {
+            R.string.reply_preview_reveal_target
+        },
+        postNumber,
+    )
+
+    // --- Bordered disclosure button ---
+
+
+    TextButton(
+        modifier = Modifier
+            .height(32.dp)
+            .semantics { contentDescription = actionDescription }
+            .testTag("reply-target-disclosure-button-$postNumber"),
+        onClick = onClick,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
+    ) {
+        Icon(
+            imageVector = if (isRevealed) {
+                Icons.Outlined.VisibilityOff
+            } else {
+                Icons.Outlined.Visibility
+            },
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = stringResource(
+                if (isRevealed) R.string.reply_preview_hide
+                else R.string.reply_preview_reveal,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
 /**
  * 投稿ヘッダーで使用する文字色のセット。
  */
@@ -86,6 +156,8 @@ private data class HeaderHit(
  * 投稿のヘッダー行を表示する。
  *
  * 投稿番号とヘッダーテキストを並べ、押下/長押しの結果を親へ通知する。
+ * @param headerAction ヘッダー右端に表示する任意の操作。
+ * @param hiddenStatusLabel 非表示中にヘッダー情報の代わりに表示する状態文言。
  */
 @Composable
 internal fun PostItemHeader(
@@ -101,6 +173,8 @@ internal fun PostItemHeader(
     onIdClick: ((String) -> Unit),
     onHeaderClick: (() -> Unit)?,
     onShowTextMenu: (text: String, type: NgType) -> Unit,
+    headerAction: (@Composable () -> Unit)? = null,
+    hiddenStatusLabel: String? = null,
 ) {
     // --- 色設定 ---
     val userIdColor = idColor(uiModel.idTotal)
@@ -110,7 +184,11 @@ internal fun PostItemHeader(
         userId = userIdColor
     )
 
-    Row {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("post-item-header-${uiModel.postNum}"),
+    ) {
         // --- 投稿番号 ---
         PostNumberText(
             modifier = Modifier.alignByBaseline(),
@@ -121,28 +199,45 @@ internal fun PostItemHeader(
             onHeaderClick = onHeaderClick,
         )
 
-        // --- ヘッダー本文 ---
-        val headerText = remember(uiModel, pressedHeaderPart, colors) {
-            buildHeaderText(
-                uiModel = uiModel,
-                pressedHeaderPart = pressedHeaderPart,
-                colors = colors
+        if (hiddenStatusLabel != null) {
+            Text(
+                text = hiddenStatusLabel,
+                modifier = Modifier
+                    .alignByBaseline()
+                    .weight(1f)
+                    .testTag("post-item-hidden-status-${uiModel.postNum}"),
+                style = headerTextStyle,
+                lineHeight = lineHeightEm.em,
+                color = colors.onSurfaceVariant,
+            )
+        } else {
+            // --- ヘッダー本文 ---
+            val headerText = remember(uiModel, pressedHeaderPart, colors) {
+                buildHeaderText(
+                    uiModel = uiModel,
+                    pressedHeaderPart = pressedHeaderPart,
+                    colors = colors
+                )
+            }
+            PostHeaderAnnotatedText(
+                modifier = Modifier
+                    .alignByBaseline()
+                    .then(if (headerAction != null) Modifier.weight(1f) else Modifier)
+                    .testTag("post-item-header-text-${uiModel.postNum}"),
+                headerText = headerText,
+                headerTextStyle = headerTextStyle,
+                lineHeightEm = lineHeightEm,
+                id = uiModel.header.id,
+                scope = scope,
+                onPressedHeaderPartChange = onPressedHeaderPartChange,
+                onContentPressedChange = onContentPressedChange,
+                onRequestMenu = onRequestMenu,
+                onIdClick = onIdClick,
+                onHeaderClick = onHeaderClick,
+                onShowTextMenu = onShowTextMenu
             )
         }
-        PostHeaderAnnotatedText(
-            modifier = Modifier.alignByBaseline(),
-            headerText = headerText,
-            headerTextStyle = headerTextStyle,
-            lineHeightEm = lineHeightEm,
-            id = uiModel.header.id,
-            scope = scope,
-            onPressedHeaderPartChange = onPressedHeaderPartChange,
-            onContentPressedChange = onContentPressedChange,
-            onRequestMenu = onRequestMenu,
-            onIdClick = onIdClick,
-            onHeaderClick = onHeaderClick,
-            onShowTextMenu = onShowTextMenu
-        )
+        headerAction?.invoke()
     }
 }
 
@@ -168,10 +263,11 @@ private fun PostNumberText(
         onHeaderClick != null -> modifier.pointerInput(Unit) {
             detectTapGestures(onTap = { onHeaderClick.invoke() })
         }
+
         else -> modifier
     }
     Text(
-        modifier = tapModifier,
+        modifier = tapModifier.testTag("post-item-number-$postNum"),
         text = if (replyCount > 0) "$postNum ($replyCount) " else "$postNum ",
         style = headerTextStyle,
         fontWeight = FontWeight.Bold,
@@ -240,6 +336,7 @@ private fun PostHeaderAnnotatedText(
                             PostHeaderPart.Name -> {
                                 // 名前タップは従来通り反応させない。
                             }
+
                             else -> onHeaderClick?.invoke()
                         }
                     },
@@ -402,6 +499,7 @@ private fun buildHeaderText(
         }
     }
 }
+
 /**
  * 投稿日時の表示用テキストを整形する。
  *
@@ -440,9 +538,6 @@ private fun currentYearPrefix(): String {
     return "$year/"
 }
 
-/**
- * 投稿ヘッダーのプレビューを表示する。
- */
 @Preview(showBackground = true)
 @Composable
 private fun PostItemHeaderPreview() {
@@ -474,5 +569,53 @@ private fun PostItemHeaderPreview() {
         onIdClick = {},
         onHeaderClick = null,
         onShowTextMenu = { _, _ -> },
+        headerAction = {
+            ReplyTargetDisclosureAction(
+                postNumber = 12,
+                isRevealed = true,
+                onClick = {},
+            )
+        },
+    )
+}
+
+@Preview(showBackground = true, name = "Hidden NG post header")
+@Composable
+private fun HiddenNgPostItemHeaderPreview() {
+    val scope = rememberCoroutineScope()
+    var pressedHeaderPart by remember { mutableStateOf<PostHeaderPart?>(null) }
+
+    PostItemHeader(
+        uiModel = PostHeaderUiModel(
+            header = ThreadPostUiModel.Header(
+                name = "非表示中の名前",
+                email = "sage",
+                date = "2025/12/16(火) 12:34:56.78",
+                id = "hidden-id",
+            ),
+            postNum = 12,
+            idIndex = 1,
+            idTotal = 1,
+            replyFromNumbers = emptyList(),
+        ),
+        headerTextStyle = MaterialTheme.typography.bodyMedium,
+        lineHeightEm = 1.4f,
+        pressedHeaderPart = pressedHeaderPart,
+        scope = scope,
+        onPressedHeaderPartChange = {},
+        onContentPressedChange = {},
+        onRequestMenu = {},
+        onReplyFromClick = {},
+        onIdClick = {},
+        onHeaderClick = null,
+        onShowTextMenu = { _, _ -> },
+        headerAction = {
+            ReplyTargetDisclosureAction(
+                postNumber = 12,
+                isRevealed = false,
+                onClick = {},
+            )
+        },
+        hiddenStatusLabel = "NGで非表示",
     )
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -57,10 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.websarva.wings.android.slevo.data.model.NgType
 import com.websarva.wings.android.slevo.data.model.TextDisplaySettingsConstraints
+import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.common.SlevoLazyColumnScrollbar
 import com.websarva.wings.android.slevo.ui.common.transition.ImageSharedTransitionKeyFactory
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.thread.state.PopupInfo
+import com.websarva.wings.android.slevo.ui.thread.state.PopupContentType
+import com.websarva.wings.android.slevo.ui.thread.state.ReplyTargetCandidateStatus
 import com.websarva.wings.android.slevo.ui.thread.state.ThreadPostUiModel
 import com.websarva.wings.android.slevo.ui.thread.calculateTreeIndentWidths
 import com.websarva.wings.android.slevo.ui.util.ImageLoadFailureType
@@ -94,7 +98,8 @@ private data class PopupPlacement(
 private data class PopupRow(
     val originalIndex: Int,
     val postNumber: Int,
-    val post: ThreadPostUiModel,
+    val post: ThreadPostUiModel?,
+    val status: ReplyTargetCandidateStatus,
     val indentWidth: Dp,
 )
 
@@ -115,6 +120,7 @@ fun ReplyPopup(
     idIndexList: List<Int>,
     ngPostNumbers: Set<Int>,
     myPostNumbers: Set<Int>,
+    revealedReplyTargetNumbers: Set<Int> = emptySet(),
     headerTextScale: Float,
     bodyTextScale: Float,
     lineHeight: Float,
@@ -133,6 +139,7 @@ fun ReplyPopup(
     onRequestTreePopup: (postNumber: Int, baseOffset: IntOffset) -> Unit,
     onAddPopupForReplyFrom: (replyNumbers: List<Int>, baseOffset: IntOffset) -> Unit,
     onAddPopupForReplyNumber: (postNumber: Int, baseOffset: IntOffset) -> Unit,
+    onReplyTargetDisclosureChange: (Int, Boolean) -> Unit = { _, _ -> },
     onAddPopupForId: (id: String, baseOffset: IntOffset) -> Unit,
     onPopupSizeChange: (index: Int, size: IntSize) -> Unit,
     onClose: () -> Unit,
@@ -213,6 +220,7 @@ fun ReplyPopup(
                     idIndexList = idIndexList,
                     ngPostNumbers = ngPostNumbers,
                     myPostNumbers = myPostNumbers,
+                    revealedReplyTargetNumbers = revealedReplyTargetNumbers,
                     headerTextScale = headerTextScale,
                     bodyTextScale = bodyTextScale,
                     lineHeight = lineHeight,
@@ -252,6 +260,7 @@ fun ReplyPopup(
                             baseOffset,
                         )
                     },
+                    onReplyTargetDisclosureChange = onReplyTargetDisclosureChange,
                     onIdClick = { id, baseOffset ->
                         onAddPopupForId(
                             id,
@@ -412,6 +421,7 @@ private fun PopupPostList(
     idIndexList: List<Int>,
     ngPostNumbers: Set<Int>,
     myPostNumbers: Set<Int>,
+    revealedReplyTargetNumbers: Set<Int>,
     headerTextScale: Float,
     bodyTextScale: Float,
     lineHeight: Float,
@@ -432,6 +442,7 @@ private fun PopupPostList(
     onContentClick: ((Int, IntOffset) -> Unit)?,
     onReplyFromClick: (List<Int>, IntOffset) -> Unit,
     onReplyClick: (Int, IntOffset) -> Unit,
+    onReplyTargetDisclosureChange: (Int, Boolean) -> Unit,
     onIdClick: (String, IntOffset) -> Unit,
 ) {
     // --- レイアウト ---
@@ -460,6 +471,7 @@ private fun PopupPostList(
                 idIndexList = idIndexList,
                 ngPostNumbers = ngPostNumbers,
                 myPostNumbers = myPostNumbers,
+                revealedReplyTargetNumbers = revealedReplyTargetNumbers,
                 headerTextScale = headerTextScale,
                 bodyTextScale = bodyTextScale,
                 lineHeight = lineHeight,
@@ -480,6 +492,7 @@ private fun PopupPostList(
                 onContentClick = onContentClick,
                 onReplyFromClick = onReplyFromClick,
                 onReplyClick = onReplyClick,
+                onReplyTargetDisclosureChange = onReplyTargetDisclosureChange,
                 onIdClick = onIdClick,
                 maxHeight = maxHeight,
                 maxWidth = calculatePopupPlacement(
@@ -512,6 +525,7 @@ private fun PopupPostLazyColumn(
     idIndexList: List<Int>,
     ngPostNumbers: Set<Int>,
     myPostNumbers: Set<Int>,
+    revealedReplyTargetNumbers: Set<Int>,
     headerTextScale: Float,
     bodyTextScale: Float,
     lineHeight: Float,
@@ -532,11 +546,19 @@ private fun PopupPostLazyColumn(
     onContentClick: ((Int, IntOffset) -> Unit)?,
     onReplyFromClick: (List<Int>, IntOffset) -> Unit,
     onReplyClick: (Int, IntOffset) -> Unit,
+    onReplyTargetDisclosureChange: (Int, Boolean) -> Unit,
     onIdClick: (String, IntOffset) -> Unit,
     maxHeight: Dp,
     maxWidth: Dp,
     listState: LazyListState,
 ) {
+    // --- Resolve stored post numbers against the latest fetched post list ---
+    val popupPostNumbers = if (info.contentType == PopupContentType.REPLY_TARGETS) {
+        info.postNumbers.distinct().filter { number -> number in 1..posts.size }
+    } else {
+        info.postNumbers
+    }
+
     // --- Tree indent calculation ---
     val indentWidths = if (info.indentLevels.isNotEmpty()) {
         if (info.rootNumbers.isEmpty()) {
@@ -554,30 +576,42 @@ private fun PopupPostLazyColumn(
             )
         }
     } else {
-        List(info.postNumbers.size) { 0.dp }
+        List(popupPostNumbers.size) { 0.dp }
     }
 
     // 最新の posts から表示可能な行を解決する。
     // 元のポップアップ内インデックスを保持して indentWidths と整合させる。
-    val rows = info.postNumbers.mapIndexedNotNull { i, postNum ->
-        if (postNum in ngPostNumbers) return@mapIndexedNotNull null
-        val post = posts.getOrNull(postNum - 1) ?: return@mapIndexedNotNull null
-        PopupRow(
-            originalIndex = i,
-            postNumber = postNum,
-            post = post,
-            indentWidth = indentWidths.getOrElse(i) { 0.dp },
-        )
+    val rows = popupPostNumbers.mapIndexedNotNull { i, postNum ->
+        if (info.contentType == PopupContentType.REPLY_TARGETS) {
+            // Guard: 更新後に投稿がなくなった候補は一覧に表示しない。
+            val post = posts.getOrNull(postNum - 1) ?: return@mapIndexedNotNull null
+            val status = when {
+                postNum in ngPostNumbers -> ReplyTargetCandidateStatus.NG
+                else -> ReplyTargetCandidateStatus.AVAILABLE
+            }
+            PopupRow(i, postNum, post, status, indentWidths.getOrElse(i) { 0.dp })
+        } else {
+            if (postNum in ngPostNumbers) return@mapIndexedNotNull null
+            val post = posts.getOrNull(postNum - 1) ?: return@mapIndexedNotNull null
+            PopupRow(
+                originalIndex = i,
+                postNumber = postNum,
+                post = post,
+                status = ReplyTargetCandidateStatus.AVAILABLE,
+                indentWidth = indentWidths.getOrElse(i) { 0.dp },
+            )
+        }
     }
 
     LazyColumn(
         modifier = Modifier.heightIn(max = maxHeight),
         state = listState,
     ) {
-        itemsIndexed(rows) { i, row ->
+        itemsIndexed(rows, key = { index, row -> "${info.popupId}-${index}-${row.postNumber}" }) { i, row ->
             val postNum = row.postNumber
             val postIndex = postNum - 1
             val indentWidth = row.indentWidth
+            val isRevealed = postNum in revealedReplyTargetNumbers
             var postOffset by remember { mutableStateOf(IntOffset.Zero) }
             var isPostOffsetMeasured by remember { mutableStateOf(false) }
             val baseOffset = if (isPostOffsetMeasured) {
@@ -596,16 +630,43 @@ private fun PopupPostLazyColumn(
                 popupId = info.popupId,
                 postNumber = postNum,
             )
+            // Guard: 更新中に投稿を解決できない行は一覧から除外する。
+            val resolvedPost = row.post ?: return@itemsIndexed
+            val isNgTarget = row.status == ReplyTargetCandidateStatus.NG
+            val headerAction: (@Composable () -> Unit)? = if (isNgTarget) {
+                {
+                    ReplyTargetDisclosureAction(
+                        postNumber = postNum,
+                        isRevealed = isRevealed,
+                        onClick = {
+                            onReplyTargetDisclosureChange(postNum, !isRevealed)
+                        },
+                    )
+                }
+            } else {
+                null
+            }
             PostItem(
                 modifier = Modifier.onGloballyPositioned { coords ->
                     val position = coords.positionInRoot()
                     postOffset = IntOffset(position.x.toInt(), position.y.toInt())
                     isPostOffsetMeasured = true
                 },
-                post = row.post,
+                post = resolvedPost,
                 postNum = postNum,
                 idIndex = idIndexList.getOrElse(postIndex) { 1 },
-                idTotal = if (row.post.header.id.isBlank()) 1 else idCountMap[row.post.header.id] ?: 1,
+                idTotal = if (resolvedPost.header.id.isBlank()) {
+                    1
+                } else {
+                    idCountMap[resolvedPost.header.id] ?: 1
+                },
+                maxPostNumber = posts.size,
+                headerAction = headerAction,
+                hiddenHeaderStatus = if (isNgTarget && !isRevealed) {
+                    stringResource(R.string.reply_preview_ng_hidden)
+                } else {
+                    null
+                },
                 headerTextScale = headerTextScale,
                 bodyTextScale = bodyTextScale,
                 lineHeight = lineHeight,
@@ -629,6 +690,7 @@ private fun PopupPostLazyColumn(
                 replyFromNumbers = replySourceMap[postNum]?.filterNot { it in ngPostNumbers }
                     ?: emptyList(),
                 onReplyFromClick = { numbers -> onReplyFromClick(numbers, baseOffset) },
+                revealedReplyTargetNumbers = revealedReplyTargetNumbers,
                 onReplyClick = { number -> onReplyClick(number, baseOffset) },
                 onIdClick = { id -> onIdClick(id, baseOffset) },
                 onContentClick = { onContentClick?.invoke(postNum, baseOffset) },

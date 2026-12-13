@@ -1,6 +1,7 @@
 package com.websarva.wings.android.slevo.ui.thread.viewmodel
 
 import com.websarva.wings.android.slevo.ui.thread.state.PopupInfo
+import com.websarva.wings.android.slevo.ui.thread.state.PopupContentType
 
 /**
  * スレッド画面のポップアップ重複抑止を扱うヘルパー群。
@@ -29,7 +30,7 @@ internal fun appendPopupIfDistinct(
 /**
  * 2つのポップアップが同一表示内容かを判定する。
  *
- * `popupId` やレイアウト情報ではなく、表示対象投稿とツリーインデントの一致で比較する。
+ * `popupId`やレイアウト情報ではなく、投稿・表示種別・ツリー表示情報の一致で比較する。
  */
 internal fun isSamePopupContent(
     left: PopupInfo,
@@ -37,5 +38,21 @@ internal fun isSamePopupContent(
 ): Boolean {
     return left.postNumbers == right.postNumbers &&
         left.indentLevels == right.indentLevels &&
-        left.rootNumbers == right.rootNumbers
+        left.rootNumbers == right.rootNumbers &&
+        left.contentType == right.contentType
+}
+
+/** 通常ポップアップはNGでない投稿、返信先一覧は取得済み投稿がある場合に残す。 */
+internal fun prunePopupStackWithoutRenderablePosts(
+    popupStack: List<PopupInfo>,
+    postCount: Int,
+    ngPostNumbers: Set<Int>,
+): List<PopupInfo> {
+    return popupStack.filter { info ->
+        if (info.contentType == PopupContentType.REPLY_TARGETS) {
+            info.postNumbers.any { number -> number in 1..postCount }
+        } else {
+            info.postNumbers.any { number -> number in 1..postCount && number !in ngPostNumbers }
+        }
+    }
 }

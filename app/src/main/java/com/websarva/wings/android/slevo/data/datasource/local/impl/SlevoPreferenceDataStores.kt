@@ -107,6 +107,8 @@ object SlevoPreferenceDataStores {
     internal val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
     internal val TREE_SORT_KEY = booleanPreferencesKey("tree_sort")
     internal val THREAD_MINIMAP_SCROLLBAR_KEY = booleanPreferencesKey("thread_minimap_scrollbar")
+    internal val REPLY_TARGET_PREVIEW_KEY = booleanPreferencesKey("reply_target_preview")
+    internal val REPLY_SOURCE_PREVIEW_KEY = booleanPreferencesKey("reply_source_preview")
     internal val TEXT_SCALE_KEY = floatPreferencesKey("text_scale")
     internal val INDIVIDUAL_TEXT_SCALE_KEY = booleanPreferencesKey("individual_text_scale")
     internal val HEADER_TEXT_SCALE_KEY = floatPreferencesKey("header_text_scale")

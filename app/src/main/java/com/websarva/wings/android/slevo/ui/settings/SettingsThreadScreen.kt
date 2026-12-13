@@ -34,6 +34,8 @@ fun SettingsThreadScreen(
         onNavigateUp = onNavigateUp,
         onSelectSort = { viewModel.updateSort(it) },
         onToggleMinimapScrollbar = { viewModel.updateMinimapScrollbar(it) },
+        onToggleReplyTargetPreview = { viewModel.updateReplyTargetPreview(it) },
+        onToggleReplySourcePreview = { viewModel.updateReplySourcePreview(it) },
     )
 }
 
@@ -47,6 +49,8 @@ fun SettingsThreadScreenContent(
     onNavigateUp: () -> Unit,
     onSelectSort: (Boolean) -> Unit,
     onToggleMinimapScrollbar: (Boolean) -> Unit,
+    onToggleReplyTargetPreview: (Boolean) -> Unit,
+    onToggleReplySourcePreview: (Boolean) -> Unit,
 ) {
     val sortOptions = listOf(
         SelectionMenuOption(false, stringResource(R.string.number_order)),
@@ -91,7 +95,25 @@ fun SettingsThreadScreenContent(
                             onClick = {
                                 onToggleMinimapScrollbar(!uiState.showMinimapScrollbar)
                             }
-                        )
+                        ),
+                        listItemSpecOfBasic(
+                            headlineText = stringResource(R.string.show_reply_target_preview),
+                            supportingText = stringResource(R.string.show_reply_target_preview_description),
+                            switchSpec = SwitchSpec(
+                                checked = uiState.showReplyTargetPreview,
+                                onCheckedChange = onToggleReplyTargetPreview,
+                            ),
+                            onClick = { onToggleReplyTargetPreview(!uiState.showReplyTargetPreview) },
+                        ),
+                        listItemSpecOfBasic(
+                            headlineText = stringResource(R.string.show_reply_source_preview),
+                            supportingText = stringResource(R.string.show_reply_source_preview_description),
+                            switchSpec = SwitchSpec(
+                                checked = uiState.showReplySourcePreview,
+                                onCheckedChange = onToggleReplySourcePreview,
+                            ),
+                            onClick = { onToggleReplySourcePreview(!uiState.showReplySourcePreview) },
+                        ),
                     )
                 )
             }
@@ -108,6 +130,8 @@ private fun SettingsThreadScreenContentPreview() {
             onNavigateUp = {},
             onSelectSort = {},
             onToggleMinimapScrollbar = {},
+            onToggleReplyTargetPreview = {},
+            onToggleReplySourcePreview = {},
         )
     }
 }

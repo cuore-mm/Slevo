@@ -12,6 +12,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /**
  * [LogFileManager] のファイル操作とローテーションを検証するテスト。
@@ -35,7 +36,7 @@ class LogFileManagerTest {
     @Test
     fun `logFile returns correct path`() {
         val logFile = logFileManager.logFile
-        assertTrue(logFile.absolutePath.endsWith("logs/app.log"))
+        assertEquals(File(File(tempFolder.root, "logs"), "app.log"), logFile)
     }
 
     @Test

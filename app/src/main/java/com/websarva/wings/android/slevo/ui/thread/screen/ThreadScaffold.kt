@@ -305,6 +305,16 @@ fun ThreadScaffold(
                 onAddPopupForReplyNumber = { postNumber, baseOffset ->
                     routeViewModel.addPopupForReplyNumber(tab.id.value, baseOffset, postNumber)
                 },
+                onAddPopupForReplyTargetNumbers = { replyNumbers, baseOffset ->
+                    routeViewModel.addPopupForReplyTargetNumbers(
+                        tab.id.value,
+                        baseOffset,
+                        replyNumbers,
+                    )
+                },
+                onReplyTargetDisclosureChange = { postNumber, revealed ->
+                    routeViewModel.setReplyTargetDisclosure(tab.id.value, postNumber, revealed)
+                },
                 onAddPopupForId = { id, baseOffset ->
                     routeViewModel.addPopupForId(tab.id.value, baseOffset, id)
                 },
@@ -378,11 +388,12 @@ fun ThreadScaffold(
                     .safeDrawingPadding(),
                 popupStack = uiState.popupStack,
                 posts = uiState.posts ?: emptyList(),
-                replySourceMap = uiState.replySourceMap,
+                replySourceMap = uiState.visibleReplySourceMap,
                 idCountMap = uiState.idCountMap,
                 idIndexList = uiState.idIndexList,
                 ngPostNumbers = uiState.ngPostNumbers,
                 myPostNumbers = uiState.myPostNumbers,
+                revealedReplyTargetNumbers = uiState.revealedReplyTargetNumbers,
                 headerTextScale = if (uiState.isIndividualTextScale) uiState.headerTextScale else uiState.textScale * 0.85f,
                 bodyTextScale = if (uiState.isIndividualTextScale) uiState.bodyTextScale else uiState.textScale,
                 lineHeight = if (uiState.isIndividualTextScale) {
@@ -428,6 +439,9 @@ fun ThreadScaffold(
                 },
                 onAddPopupForReplyNumber = { postNumber, baseOffset ->
                     routeViewModel.addPopupForReplyNumber(tab.id.value, baseOffset, postNumber)
+                },
+                onReplyTargetDisclosureChange = { postNumber, revealed ->
+                    routeViewModel.setReplyTargetDisclosure(tab.id.value, postNumber, revealed)
                 },
                 onAddPopupForId = { id, baseOffset ->
                     routeViewModel.addPopupForId(tab.id.value, baseOffset, id)

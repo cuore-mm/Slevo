@@ -4,28 +4,31 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+
+/** 投稿と返信元プレビューの内容に共通する横方向の余白。 */
+internal val POST_ITEM_HORIZONTAL_PADDING = 16.dp
+/** 自分の投稿を示すラインの幅。 */
+internal val MY_POST_INDICATOR_WIDTH = 4.dp
 
 /**
  * 投稿1件の外枠を描画し、押下/長押し/通常タップをまとめて処理する。
@@ -41,6 +44,7 @@ internal fun PostItemContainer(
     onRequestMenu: () -> Unit,
     showMyPostIndicator: Boolean,
     onContentClick: (() -> Unit)?,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     // --- フィードバック ---
@@ -48,6 +52,7 @@ internal fun PostItemContainer(
 
     // --- 外枠 ---
     val boundaryColor = MaterialTheme.colorScheme.outlineVariant
+    val myPostIndicatorColor = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -68,7 +73,17 @@ internal fun PostItemContainer(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
+                .drawWithContent {
+                    drawContent()
+                    // --- 自分の投稿マーカーを測定後に重ねる ---
+                    if (showMyPostIndicator) {
+                        drawRect(
+                            color = myPostIndicatorColor,
+                            topLeft = Offset.Zero,
+                            size = Size(width = MY_POST_INDICATOR_WIDTH.toPx(), height = size.height),
+                        )
+                    }
+                }
         ) {
             // --- 本文領域 ---
             Column(
@@ -94,20 +109,28 @@ internal fun PostItemContainer(
                                 onRequestMenu()
                             }
                         )
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    },
             ) {
-                content()
-            }
-
-            // --- 自分の投稿マーカー ---
-            if (showMyPostIndicator) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.primary)
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = POST_ITEM_HORIZONTAL_PADDING,
+                        top = 8.dp,
+                        end = POST_ITEM_HORIZONTAL_PADDING,
+                        bottom = if (footer == null) 8.dp else 0.dp,
+                    ),
+                ) {
+                    content()
+                }
+                // フッターの操作領域は右端と下端まで広げる。
+                footer?.let {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = POST_ITEM_HORIZONTAL_PADDING),
+                    ) {
+                        it()
+                    }
+                }
             }
         }
     }

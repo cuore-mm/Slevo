@@ -3,6 +3,7 @@ package com.websarva.wings.android.slevo.ui.thread.viewmodel
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.websarva.wings.android.slevo.ui.thread.state.PopupInfo
+import com.websarva.wings.android.slevo.ui.thread.state.PopupContentType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -100,10 +101,82 @@ class ThreadViewModelPopupStackTest {
         assertEquals(listOf(1L, 2L), result.map { it.popupId })
     }
 
+    /** 同じ番号でも返信先候補一覧と通常ポップアップは別内容として積む。 */
+    @Test
+    fun appendPopupIfDistinctSeparatesReplyTargetPopupMode() {
+        val standard = popup(popupId = 1L, postNumbers = listOf(1))
+        val targets = popup(
+            popupId = 2L,
+            postNumbers = listOf(1),
+            contentType = PopupContentType.REPLY_TARGETS,
+        )
+
+        val result = appendPopupIfDistinct(appendPopupIfDistinct(emptyList(), standard), targets)
+
+        assertEquals(listOf(1L, 2L), result.map { it.popupId })
+    }
+
+    /** 取得済み候補の順序が異なる返信先一覧を別内容として扱う。 */
+    @Test
+    fun appendPopupIfDistinctSeparatesReplyTargetCandidateOrder() {
+        val forward = popup(
+            popupId = 1L,
+            postNumbers = listOf(1, 2),
+            contentType = PopupContentType.REPLY_TARGETS,
+        )
+        val reversed = popup(
+            popupId = 2L,
+            postNumbers = listOf(2, 1),
+            contentType = PopupContentType.REPLY_TARGETS,
+        )
+
+        val result = appendPopupIfDistinct(appendPopupIfDistinct(emptyList(), forward), reversed)
+
+        assertEquals(listOf(1L, 2L), result.map { it.popupId })
+    }
+
+    /** 通常一覧はNG投稿で閉じ、取得済みNG返信先は状態行として維持する。 */
+    @Test
+    fun prunePopupStackRetainsAcquiredNgReplyTargetCandidates() {
+        val standard = popup(popupId = 1L, postNumbers = listOf(2))
+        val replyTargets = popup(
+            popupId = 2L,
+            postNumbers = listOf(2),
+            contentType = PopupContentType.REPLY_TARGETS,
+        )
+
+        val result = prunePopupStackWithoutRenderablePosts(
+            popupStack = listOf(standard, replyTargets),
+            postCount = 3,
+            ngPostNumbers = setOf(2),
+        )
+
+        assertEquals(listOf(2L), result.map { it.popupId })
+    }
+
+    /** 取得済み候補が一件も残らない返信先一覧を閉じる。 */
+    @Test
+    fun prunePopupStackDropsReplyTargetPopupWithoutAcquiredCandidates() {
+        val missingReplyTargets = popup(
+            popupId = 1L,
+            postNumbers = listOf(99),
+            contentType = PopupContentType.REPLY_TARGETS,
+        )
+
+        val result = prunePopupStackWithoutRenderablePosts(
+            popupStack = listOf(missingReplyTargets),
+            postCount = 3,
+            ngPostNumbers = emptySet(),
+        )
+
+        assertEquals(emptyList<PopupInfo>(), result)
+    }
+
     private fun popup(
         popupId: Long,
         postNumbers: List<Int>,
         indentLevels: List<Int> = emptyList(),
+        contentType: PopupContentType = PopupContentType.STANDARD,
         offset: IntOffset = IntOffset.Zero,
         size: IntSize = IntSize.Zero,
     ): PopupInfo {
@@ -113,6 +186,7 @@ class ThreadViewModelPopupStackTest {
             offset = offset,
             size = size,
             indentLevels = indentLevels,
+            contentType = contentType,
         )
     }
 }
