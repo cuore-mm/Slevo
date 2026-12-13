@@ -288,11 +288,11 @@ private fun PostItemWithReplyPreviewsPreview() {
     // --- Preview data ---
     val body = ">>8-2147483647\n返信本文の一行目\n返信本文の二行目"
     val replyTarget = ReplyTargetPreviewUiState(
-        lineIndex = 0,
+        lineIndexes = listOf(0),
         lineStartOffset = 0,
         lineEndOffset = 14,
         lineBreakEndOffset = 15,
-        anchorLine = ">>8-2147483647",
+        anchorLines = listOf(">>8-2147483647"),
         candidates = listOf(
             ReplyTargetCandidateUiModel(
                 postNumber = 8,

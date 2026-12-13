@@ -65,13 +65,17 @@ fun replyPreviewFooterState(
     }
 }
 
-/** 安価だけの行に挿入する返信先と候補一覧を表す。 */
+/**
+ * 空行・空白行を挟んで連続する安価だけの行をまとめた、返信先カード一件分の状態を表す。
+ *
+ * `lineIndexes`と`anchorLines`は同じ長さで、置換対象の行を上から順に保持する。
+ */
 data class ReplyTargetPreviewUiState(
-    val lineIndex: Int,
+    val lineIndexes: List<Int>,
     val lineStartOffset: Int,
     val lineEndOffset: Int,
     val lineBreakEndOffset: Int,
-    val anchorLine: String,
+    val anchorLines: List<String>,
     val candidates: List<ReplyTargetCandidateUiModel>,
     val selectedCandidate: ReplyTargetCandidateUiModel?,
     val unavailableRanges: List<ReplyTargetUnavailableRange>,

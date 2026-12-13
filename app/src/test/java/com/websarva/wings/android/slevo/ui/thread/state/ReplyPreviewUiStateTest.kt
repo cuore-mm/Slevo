@@ -11,11 +11,11 @@ class ReplyPreviewUiStateTest {
         val available = candidate(1, ReplyTargetCandidateStatus.AVAILABLE)
         val ng = candidate(2, ReplyTargetCandidateStatus.NG)
         val target = ReplyTargetPreviewUiState(
-            lineIndex = 0,
+            lineIndexes = listOf(0),
             lineStartOffset = 0,
             lineEndOffset = 11,
             lineBreakEndOffset = 12,
-            anchorLine = ">>1 >>2 >>100-200",
+            anchorLines = listOf(">>1 >>2 >>100-200"),
             candidates = listOf(available, ng),
             selectedCandidate = available,
             unavailableRanges = listOf(ReplyTargetUnavailableRange(100, 200)),
@@ -30,11 +30,11 @@ class ReplyPreviewUiStateTest {
     @Test
     fun replyTargetWithOnlyUnavailableRangesHasNoOverflowCandidates() {
         val target = ReplyTargetPreviewUiState(
-            lineIndex = 0,
+            lineIndexes = listOf(0),
             lineStartOffset = 0,
             lineEndOffset = 16,
             lineBreakEndOffset = 16,
-            anchorLine = ">>101-2147483647",
+            anchorLines = listOf(">>101-2147483647"),
             candidates = emptyList(),
             selectedCandidate = null,
             unavailableRanges = listOf(ReplyTargetUnavailableRange(101, Int.MAX_VALUE)),

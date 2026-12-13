@@ -178,6 +178,49 @@ class PostItemBodyReplyPreviewTest {
         assertTrue(openedTargets.isEmpty())
     }
 
+    /** 空行を挟んで連続する安価行を一つのカードにまとめ、後続本文を維持する。 */
+    @Test
+    fun blankSeparatedAnchorLinesAreMergedIntoOneInlineTargetCard() {
+        // --- Fixture ---
+        val posts = listOf(
+            post(1, "target one"),
+            post(2, "target two"),
+            post(3, ">>1\n\n>>2\nメッセージ"),
+        )
+        val previewState = derivePreview(posts)
+        val openedNumbers = mutableListOf<List<Int>>()
+        assertEquals(1, previewState.replyTargets.size)
+
+        // --- Compose content ---
+        composeRule.setContent {
+            SlevoTheme {
+                SharedTransitionLayout {
+                    val sharedScope = this
+                    AnimatedVisibility(visible = true) {
+                        PostBodyHarness(
+                            post = posts[2],
+                            previewState = previewState,
+                            sharedTransitionScope = sharedScope,
+                            animatedVisibilityScope = this,
+                            onReplyClick = {},
+                            onReplyNumbersClick = { openedNumbers += it },
+                            maxPostNumber = posts.size,
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- One card and retained body after the merged lines ---
+        composeRule.onAllNodesWithText(">>1", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText(">>2", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("全2件を表示", useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithText("メッセージ").assertExists()
+        composeRule.onNodeWithText("全2件を表示").performClick()
+
+        assertEquals(listOf(listOf(1, 2)), openedNumbers)
+    }
+
     /** 本文分割前後のURL・安価と通常本文の長押しを維持する。 */
     @Test
     fun keepsLinksAndLongPressAroundInsertedPreview() {

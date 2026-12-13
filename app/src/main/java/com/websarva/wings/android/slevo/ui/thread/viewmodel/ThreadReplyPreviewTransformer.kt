@@ -65,17 +65,12 @@ internal object ThreadReplyPreviewTransformer {
         return posts.mapIndexedNotNull { index, post ->
             val postNumber = index + 1
             val contentLines = if (settings.showReplyTarget) splitContentLines(post.body.content) else emptyList()
-            val anchorOnlyLines = contentLines.mapNotNull { contentLine ->
-                val tokens = contentLine.text.takeIf(::isAnchorOnlyLine)?.let(ReplyAnchorParser::parseAnchors)
-                    ?: return@mapNotNull null
+            val anchorGroups = groupAnchorOnlyLines(contentLines, posts.size)
+            val replyTargets = anchorGroups.map { group ->
                 val references = ReplyAnchorParser.extractReplyTargetReferences(
-                    content = contentLine.text,
+                    content = group.anchorText,
                     maxPostNumber = posts.size,
                 )
-                // Guard: 有効な取得済み番号も未取得範囲もない行は返信先を生成しない。
-                if (references.numbers.isEmpty() && references.unavailableRanges.isEmpty()) {
-                    return@mapNotNull null
-                }
                 val candidates = references.numbers.map { number ->
                     val targetPost = posts.getOrNull(number - 1)
                     val status = when {
@@ -93,8 +88,12 @@ internal object ThreadReplyPreviewTransformer {
                 val selectedCandidate = candidates.firstOrNull {
                     it.status == ReplyTargetCandidateStatus.AVAILABLE
                 } ?: candidates.firstOrNull { it.status == ReplyTargetCandidateStatus.NG }
-                AnchorOnlyLine(
-                    contentLine = contentLine,
+                ReplyTargetPreviewUiState(
+                    lineIndexes = group.lines.map { it.index },
+                    lineStartOffset = group.lines.first().startOffset,
+                    lineEndOffset = group.lines.last().endOffset,
+                    lineBreakEndOffset = group.lines.last().lineBreakEndOffset,
+                    anchorLines = group.lines.map { it.text },
                     candidates = candidates,
                     selectedCandidate = selectedCandidate,
                     unavailableRanges = references.unavailableRanges.map { range ->
@@ -103,19 +102,6 @@ internal object ThreadReplyPreviewTransformer {
                             lastPostNumber = range.last,
                         )
                     },
-                )
-            }
-
-            val replyTargets = anchorOnlyLines.map { line ->
-                ReplyTargetPreviewUiState(
-                    lineIndex = line.contentLine.index,
-                    lineStartOffset = line.contentLine.startOffset,
-                    lineEndOffset = line.contentLine.endOffset,
-                    lineBreakEndOffset = line.contentLine.lineBreakEndOffset,
-                    anchorLine = line.contentLine.text,
-                    candidates = line.candidates,
-                    selectedCandidate = line.selectedCandidate,
-                    unavailableRanges = line.unavailableRanges,
                 )
             }
 
@@ -162,6 +148,50 @@ internal object ThreadReplyPreviewTransformer {
         return line.substring(cursor).all(Char::isWhitespace)
     }
 
+    /**
+     * 安価だけの行を、空行・空白行を挟んで連続する単位でまとめる。
+     *
+     * 通常本文の行が現れた時点でグループを区切る。
+     */
+    private fun groupAnchorOnlyLines(
+        lines: List<ContentLine>,
+        maxPostNumber: Int,
+    ): List<AnchorOnlyGroup> {
+        val groups = mutableListOf<AnchorOnlyGroup>()
+        var currentLines = mutableListOf<ContentLine>()
+
+        // 現在のグループを確定し、次の安価行から新しいグループを開始する。
+        fun flush() {
+            if (currentLines.isNotEmpty()) {
+                groups += AnchorOnlyGroup(currentLines)
+                currentLines = mutableListOf()
+            }
+        }
+
+        lines.forEach { line ->
+            when {
+                isAnchorOnlyLine(line.text) -> {
+                    val references = ReplyAnchorParser.extractReplyTargetReferences(
+                        content = line.text,
+                        maxPostNumber = maxPostNumber,
+                    )
+                    // Guard: 有効な取得済み番号も未取得範囲もない行は対象にしない。
+                    if (references.numbers.isNotEmpty() || references.unavailableRanges.isNotEmpty()) {
+                        currentLines += line
+                    } else {
+                        flush()
+                    }
+                }
+
+                // 空行・空白行は直前のグループを閉じず、後続の安価行を同じカードへまとめる。
+                line.text.isBlank() -> Unit
+                else -> flush()
+            }
+        }
+        flush()
+        return groups
+    }
+
     /** 本文を改行単位に分け、改行を含む元offsetを保持する。 */
     private fun splitContentLines(content: String): List<ContentLine> {
         val lines = mutableListOf<ContentLine>()
@@ -184,7 +214,7 @@ internal object ThreadReplyPreviewTransformer {
         return lines
     }
 
-    /** 対象行をそれぞれ置換し、通常本文のoffset順を維持する。 */
+    /** 対象グループをそれぞれ置換し、通常本文のoffset順を維持する。 */
     private fun buildBodySegments(
         content: String,
         targetPreviews: List<ReplyTargetPreviewUiState>,
@@ -314,13 +344,13 @@ internal object ThreadReplyPreviewTransformer {
         val lineBreakEndOffset: Int,
     )
 
-    /** 表示可能な参照先を含む、安価だけの本文行を表す。 */
-    private data class AnchorOnlyLine(
-        val contentLine: ContentLine,
-        val candidates: List<ReplyTargetCandidateUiModel>,
-        val selectedCandidate: ReplyTargetCandidateUiModel?,
-        val unavailableRanges: List<ReplyTargetUnavailableRange>,
-    )
+    /** 空行・空白行を挟んで連続する安価だけの行を、一つの返信先カードの対象としてまとめる。 */
+    private data class AnchorOnlyGroup(
+        val lines: List<ContentLine>,
+    ) {
+        /** グループ全体の安価をまとめて解析するための、行を改行で連結した本文。 */
+        val anchorText: String = lines.joinToString("\n") { it.text }
+    }
 
     private const val MAX_REPLY_PREVIEWS = 3
 }

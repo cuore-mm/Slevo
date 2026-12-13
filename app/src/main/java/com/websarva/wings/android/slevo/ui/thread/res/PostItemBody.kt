@@ -495,11 +495,11 @@ private fun PostItemBodyWithReplyTargetPreview() {
     // --- Preview content and target state ---
     val body = ">>12-2147483647\n返信本文の一行目\n返信本文の二行目"
     val replyTarget = ReplyTargetPreviewUiState(
-        lineIndex = 0,
+        lineIndexes = listOf(0),
         lineStartOffset = 0,
         lineEndOffset = 15,
         lineBreakEndOffset = 16,
-        anchorLine = ">>12-2147483647",
+        anchorLines = listOf(">>12-2147483647"),
         candidates = listOf(
             ReplyTargetCandidateUiModel(
                 postNumber = 12,
@@ -610,21 +610,21 @@ private fun PostItemBodyWithMultipleReplyTargetsPreview() {
         ),
     )
     val ngTarget = ReplyTargetPreviewUiState(
-        lineIndex = 0,
+        lineIndexes = listOf(0),
         lineStartOffset = 0,
         lineEndOffset = 19,
         lineBreakEndOffset = 20,
-        anchorLine = ">>1 >>10-2147483647",
+        anchorLines = listOf(">>1 >>10-2147483647"),
         candidates = listOf(ngCandidate),
         selectedCandidate = ngCandidate,
         unavailableRanges = listOf(ReplyTargetUnavailableRange(10, Int.MAX_VALUE)),
     )
     val normalTarget = ReplyTargetPreviewUiState(
-        lineIndex = 2,
+        lineIndexes = listOf(2),
         lineStartOffset = 27,
         lineEndOffset = 30,
         lineBreakEndOffset = 30,
-        anchorLine = ">>8",
+        anchorLines = listOf(">>8"),
         candidates = listOf(normalCandidate),
         selectedCandidate = normalCandidate,
         unavailableRanges = emptyList(),

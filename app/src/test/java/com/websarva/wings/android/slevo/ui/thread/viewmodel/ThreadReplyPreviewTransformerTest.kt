@@ -86,7 +86,7 @@ class ThreadReplyPreviewTransformerTest {
             post("name4", "shared", "NG"),
             post("name5", "", "IDなし"),
             post("name6", "", "IDなし"),
-            post("host", "host", ">>1\n>>3\n>>5"),
+            post("host", "host", ">>1\n本文\n>>3\n本文\n>>5"),
         )
         val ngPostNumbers = setOf(1, 4)
         val visibleReplySourceMap = deriveVisibleReplySourceMap(
@@ -144,9 +144,9 @@ class ThreadReplyPreviewTransformerTest {
         assertEquals(4, target?.post?.replyCount)
     }
 
-    /** 最初の安価行の候補選択と、返信元三件の表示上限を検証する。 */
+    /** 連続する安価行を一つのカードにまとめ、返信元三件の表示上限を検証する。 */
     @Test
-    fun selectsFirstVisibleAnchorOnlyLineAndThreeOldestReplies() {
+    fun mergesConsecutiveAnchorOnlyLinesAndLimitsOldestReplies() {
         val posts = (1..6).map { number ->
             post(
                 name = if (number == 2) "名無し" else "name$number",
@@ -162,18 +162,19 @@ class ThreadReplyPreviewTransformerTest {
             defaultName = "名無し",
         ).getValue(5)
 
-        assertEquals(listOf(0, 1, 2), result.replyTargets.map { it.lineIndex })
-        assertEquals(1, result.replyTargets.first().selectedCandidate?.postNumber)
-        assertEquals(ReplyTargetCandidateStatus.NG, result.replyTargets.first().selectedCandidate?.status)
-        assertEquals(" >>2,3 ", result.replyTargets[1].anchorLine)
-        assertEquals(2, result.replyTargets[1].selectedCandidate?.postNumber)
-        assertEquals(listOf(1), result.replyTargets.first().referencedNumbers)
+        val target = result.replyTargets.single()
+        assertEquals(listOf(0, 1, 2), target.lineIndexes)
+        assertEquals(listOf(" >>1 ", " >>2,3 ", ">>4"), target.anchorLines)
+        assertEquals(2, target.selectedCandidate?.postNumber)
+        assertEquals(ReplyTargetCandidateStatus.AVAILABLE, target.selectedCandidate?.status)
+        assertEquals(listOf(1, 2, 3, 4), target.referencedNumbers)
+        assertEquals(3, target.overflowCount)
         assertEquals(listOf(2, 4, 6), result.replySourceNumbers)
         assertEquals(listOf(2, 4, 6), result.replySourcePreviews.map { it.postNumber })
         assertEquals(emptyList<Pair<Int, Int>>(), result.bodySegments
             .filterIsInstance<PostBodySegment.TextRange>()
             .map { it.startOffset to it.endOffset })
-        assertEquals(3, result.bodySegments.filterIsInstance<PostBodySegment.ReplyTarget>().size)
+        assertEquals(1, result.bodySegments.filterIsInstance<PostBodySegment.ReplyTarget>().size)
     }
 
     /** 文中参照を除外し、返信先名・本文・画像をプレビュー向けに整形する。 */
@@ -191,9 +192,9 @@ class ThreadReplyPreviewTransformerTest {
             defaultName = "<b>名無し</b>",
         ).getValue(2)
 
-        assertEquals(1, result.replyTargets.firstOrNull()?.lineIndex)
+        assertEquals(listOf(1), result.replyTargets.firstOrNull()?.lineIndexes)
         assertEquals(1, result.replyTargets.size)
-        assertEquals(1, result.replyTargets.firstOrNull()?.lineIndex)
+        assertEquals(listOf(1), result.replyTargets.firstOrNull()?.lineIndexes)
         assertEquals("", result.replyTargets.firstOrNull()?.selectedCandidate?.post?.name)
         assertEquals(">>1 text  tail", result.replyTargets.firstOrNull()?.selectedCandidate?.post?.body)
         assertEquals(listOf("https://example.com/image.jpg"), result.replyTargets.firstOrNull()?.selectedCandidate?.post?.imageUrls)
@@ -225,10 +226,9 @@ class ThreadReplyPreviewTransformerTest {
         assertEquals("名無し◆trip", result.getValue(6).replyTargets.firstOrNull()?.selectedCandidate?.post?.name)
     }
 
-    /** 安価だけの各形式から最初に表示可能な番号だけを選び、文中参照を候補から外す。 */
-    /** 単一・範囲・カンマ・空白区切りの安価行と文中安価を区別する。 */
+    /** 連続する安価行だけをまとめ、文中安価の行でグループを区切る。 */
     @Test
-    fun selectsFirstVisibleAnchorAcrossSupportedLineForms() {
+    fun groupsConsecutiveAnchorLinesAndSkipsInlineTextLine() {
         val posts = (1..10).map { number ->
             post(
                 name = "name$number",
@@ -248,13 +248,12 @@ class ThreadReplyPreviewTransformerTest {
             defaultName = "",
         ).getValue(10)
 
-        assertEquals(listOf(0, 1, 2, 3, 5), result.replyTargets.map { it.lineIndex })
-        assertEquals(1, result.replyTargets[0].selectedCandidate?.postNumber)
-        assertEquals(2, result.replyTargets[1].selectedCandidate?.postNumber)
-        assertEquals(listOf(2, 3), result.replyTargets[1].referencedNumbers)
-        assertEquals(listOf(2), result.replyTargets[1].referencedNumbers
-            .filter { result.replyTargets[1].candidates.first { candidate -> candidate.postNumber == it }.status == ReplyTargetCandidateStatus.AVAILABLE })
-        assertEquals(5, result.bodySegments.filterIsInstance<PostBodySegment.ReplyTarget>().size)
+        assertEquals(listOf(listOf(0, 1, 2, 3), listOf(5)), result.replyTargets.map { it.lineIndexes })
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), result.replyTargets[0].referencedNumbers)
+        assertEquals(2, result.replyTargets[0].selectedCandidate?.postNumber)
+        assertEquals(listOf(9), result.replyTargets[1].referencedNumbers)
+        assertEquals(9, result.replyTargets[1].selectedCandidate?.postNumber)
+        assertEquals(2, result.bodySegments.filterIsInstance<PostBodySegment.ReplyTarget>().size)
     }
 
     /** 前後空白を許容した単一安価行は本文から除き、本文の前後範囲を維持する。 */
@@ -273,7 +272,7 @@ class ThreadReplyPreviewTransformerTest {
             defaultName = "",
         ).getValue(2)
 
-        assertEquals(1, result.replyTargets.firstOrNull()?.lineIndex)
+        assertEquals(listOf(1), result.replyTargets.firstOrNull()?.lineIndexes)
         assertEquals(1, result.replyTargets.size)
         assertEquals(listOf(0 to 6, 15 to 20), result.bodySegments
             .filterIsInstance<PostBodySegment.TextRange>()
@@ -435,9 +434,9 @@ class ThreadReplyPreviewTransformerTest {
         }
     }
 
-    /** 複数行の返信先候補を独立して保持し、返信元一覧を三件に制限する。 */
+    /** 連続する複数行の返信先を一つの候補集合にまとめ、返信元一覧を三件に制限する。 */
     @Test
-    fun keepsAllTargetAndSourceCandidatesWhileLimitingDisplayedPreviews() {
+    fun mergesConsecutiveTargetCandidatesWhileLimitingDisplayedSourcePreviews() {
         val posts = (1..10).map { number ->
             post("name$number", "id$number", if (number == 10) ">>1\n>>3\n>>1\n>>5" else "post$number")
         }
@@ -449,8 +448,10 @@ class ThreadReplyPreviewTransformerTest {
             defaultName = "",
         ).getValue(10)
 
-        assertEquals(listOf(1, 3, 1, 5), result.replyTargets.map { it.selectedCandidate?.postNumber })
-        assertEquals(listOf(listOf(1), listOf(3), listOf(1), listOf(5)), result.replyTargets.map { it.referencedNumbers })
+        val target = result.replyTargets.single()
+        assertEquals(listOf(1, 3, 5), target.referencedNumbers)
+        assertEquals(1, target.selectedCandidate?.postNumber)
+        assertEquals(2, target.overflowCount)
         assertEquals(listOf(2, 4, 6, 8, 9), result.replySourceNumbers)
         assertEquals(listOf(2, 4, 6), result.replySourcePreviews.map { it.postNumber })
         assertEquals(2, result.replySourceOverflowCount)
@@ -622,11 +623,15 @@ class ThreadReplyPreviewTransformerTest {
         assertEquals(ReplyTargetCandidateStatus.AVAILABLE, result.selectedCandidate?.status)
     }
 
-    /** 取得済みレスだけ候補化し、未取得巨大範囲を保持して後続行も変換する。 */
+    /** 取得済みレスだけ候補化し、未取得巨大範囲を保持して後続グループも変換する。 */
     @Test
-    fun capsEachLineIndependentlyAndProcessesFollowingLines() {
+    fun capsEachGroupIndependentlyAndProcessesFollowingGroups() {
         val posts = (1..1_005).map { number ->
-            post("name$number", "id$number", if (number == 1_005) ">>1-2147483647\n>>2" else "post$number")
+            post(
+                name = "name$number",
+                id = "id$number",
+                content = if (number == 1_005) ">>1-2147483647\n本文\n>>2" else "post$number",
+            )
         }
 
         val result = ThreadReplyPreviewTransformer.derive(
@@ -665,18 +670,21 @@ class ThreadReplyPreviewTransformerTest {
         assertEquals(ReplyTargetCandidateStatus.AVAILABLE, result.selectedCandidate?.status)
     }
 
-    /** 複数対象行の境界改行だけを置換し、空行・不正安価・文中安価を保持する。 */
+    /** 連続する安価行を一つのカードへ置換し、空行・空白行を挟んでもまとめる。 */
     @Test
-    fun replacesLeadingMiddleTrailingConsecutiveAndBlankSeparatedTargetLines() {
+    fun replacesConsecutiveAndBlankSeparatedAnchorLinesAsOneCard() {
         val cases = listOf(
-            ">>1\nbody" to listOf(0),
-            "before\n>>1\nafter" to listOf(1),
-            "before\n>>1" to listOf(1),
-            ">>1\n>>2\nbody" to listOf(0, 1),
-            "before\n\n>>1\n\nafter" to listOf(2),
+            ">>1\nbody" to (listOf(0) to "[target]body"),
+            "before\n>>1\nafter" to (listOf(1) to "before[target]after"),
+            "before\n>>1" to (listOf(1) to "before[target]"),
+            ">>1\n>>2\nbody" to (listOf(0, 1) to "[target]body"),
+            "before\n\n>>1\n\nafter" to (listOf(2) to "before\n\n[target]\nafter"),
+            ">>1\n\n   \n>>2\nbody" to (listOf(0, 3) to "[target]body"),
+            "body\n>>1\n \n>>2\nbody2" to (listOf(1, 3) to "body[target]body2"),
         )
 
-        cases.forEach { (content, expectedLineIndexes) ->
+        cases.forEach { (content, expected) ->
+            val (expectedLineIndexes, expectedRenderedContent) = expected
             val posts = listOf(
                 post("target1", "id1", "target one"),
                 post("target2", "id2", "target two"),
@@ -694,15 +702,8 @@ class ThreadReplyPreviewTransformerTest {
                     is PostBodySegment.ReplyTarget -> "[target]"
                 }
             }
-            val expectedRenderedContent = when (content) {
-                ">>1\nbody" -> "[target]body"
-                "before\n>>1\nafter" -> "before[target]after"
-                "before\n>>1" -> "before[target]"
-                ">>1\n>>2\nbody" -> "[target][target]body"
-                else -> "before\n\n[target]\nafter"
-            }
 
-            assertEquals(expectedLineIndexes, state.replyTargets.map { it.lineIndex })
+            assertEquals(listOf(expectedLineIndexes), state.replyTargets.map { it.lineIndexes })
             assertEquals(expectedRenderedContent, renderedContent)
         }
     }
@@ -725,10 +726,39 @@ class ThreadReplyPreviewTransformerTest {
         ).getValue(3)
         val textRanges = state.bodySegments.filterIsInstance<PostBodySegment.TextRange>()
 
-        assertEquals(listOf(2), state.replyTargets.map { it.lineIndex })
+        assertEquals(listOf(listOf(2)), state.replyTargets.map { it.lineIndexes })
         assertEquals(listOf("before >>1 inline\n>>0", "end"), textRanges.map {
             content.substring(it.startOffset, it.endOffset)
         })
+    }
+
+    /** 空行を挟んだ二つの安価行を一つのカードにまとめ、後続本文を維持する。 */
+    @Test
+    fun mergesTwoBlankSeparatedAnchorLinesIntoOneCard() {
+        val content = ">>12\n\n>>15\nメッセージ"
+        val posts = (1..16).map { number ->
+            post("name$number", "id$number", if (number == 16) content else "target$number")
+        }
+
+        val state = ThreadReplyPreviewTransformer.derive(
+            posts = posts,
+            visibleReplySourceMap = emptyMap(),
+            ngPostNumbers = emptySet(),
+            defaultName = "",
+        ).getValue(16)
+
+        val target = state.replyTargets.single()
+        assertEquals(listOf(0, 2), target.lineIndexes)
+        assertEquals(listOf(12, 15), target.referencedNumbers)
+        assertEquals(12, target.selectedCandidate?.postNumber)
+        assertEquals(1, target.overflowCount)
+        val renderedContent = state.bodySegments.joinToString(separator = "") { segment ->
+            when (segment) {
+                is PostBodySegment.TextRange -> content.substring(segment.startOffset, segment.endOffset)
+                is PostBodySegment.ReplyTarget -> "[target]"
+            }
+        }
+        assertEquals("[target]メッセージ", renderedContent)
     }
 
     private fun post(name: String, id: String, content: String) = ThreadPostUiModel(
