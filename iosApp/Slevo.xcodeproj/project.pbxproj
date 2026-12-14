@@ -68,7 +68,7 @@
 		};
 		AA0000000000000000000012 = {
 			isa = XCBuildConfiguration;
-			buildSettings = { SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
+			buildSettings = { SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; };
 			name = Debug;
 		};
 		AA0000000000000000000013 = {

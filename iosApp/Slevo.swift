@@ -16,6 +16,16 @@ struct Slevo: App {
     var body: some Scene {
         WindowGroup {
             Reader().ignoresSafeArea()
+                #if DEBUG
+                .task {
+                    guard let phase = ProcessInfo.processInfo.environment["SLEVO_POST_PROBE"] else { return }
+                    do {
+                        try await PostProbeKt.runPostProbe(confirmation: phase == "confirm")
+                    } catch {
+                        print("投稿検証失敗: \(error)")
+                    }
+                }
+                #endif
         }
     }
 }

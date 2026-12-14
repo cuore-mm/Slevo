@@ -20,3 +20,20 @@ HTMLの変換は改行、タグとBEアイコンURLの除去、基本的な文�
 ```sh
 mise exec -- ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test
 ```
+
+## 投稿フォームとCookieの検証
+
+シミュレーターを1台だけ起動し、最新のDebug版をインストールする。Xcodeの実行を停止してから、リポジトリのルートで実行する。
+
+```sh
+python3 iosApp/verify_post.py
+```
+
+スクリプトはMacの `127.0.0.1:18873` にテストサーバーを立て、アプリを初回送信と確認送信の2回に分けて起動する。
+通常起動時は送信しない。`initial` と `confirm` の両方に `OK` が出れば、次の確認に成功している。
+
+- 返信とスレ立てのURL、Referer、Content-Type、Shift_JISフォームがAndroid版の比較値と一致する。
+- 日本語、改行、記号、絵文字を含む固定データを使い、確認時は用意したhidden項目を送る。
+- iOS標準ストアの書き出し後にアプリを再起動しても、今回発行したCookieだけを対象パスに送る。期限切れと別パスのCookieは送らない。
+
+実際の掲示板への投稿、確認HTMLからのhidden項目の抽出、Android版からのCookie移行は検証対象外。
