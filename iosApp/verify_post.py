@@ -22,6 +22,13 @@ CONFIRM = (
     "token=a%2Bb%3D&time=456&" + MESSAGE
     + "%8F%E3%8B%4C%91%53%82%C4%82%F0%8F%B3%91%F8%82%B5%82%C4%8F%91%82%AB%8D%9E%82%DE"
 )
+CONFIRM_HTML = """<title>書き込み確認</title><form>
+<input type=hidden name=token value="a+b=">
+<input type=hidden name=time value=456>
+<input type=hidden name=FROM value="名">
+<input type=hidden name=mail value="">
+<input type=hidden name=MESSAGE value="日本語 +&amp;=%~*&#10;😀👩‍💻1️⃣">
+<input type=submit name=submit value="確認"></form>""".encode("shift_jis", "xmlcharrefreplace")
 
 
 class ProbeHandler(BaseHTTPRequestHandler):
@@ -48,7 +55,7 @@ class ProbeHandler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", "unrelated=no; Path=/other; Max-Age=600")
             self.send_header("Set-Cookie", "expired=no; Path=/test; Max-Age=0")
         self.end_headers()
-        self.wfile.write(b"OK")
+        self.wfile.write(CONFIRM_HTML if self.server.initial else b"OK")
 
 
 def verify(server, key, expected):
@@ -80,7 +87,8 @@ def main():
                 env={**os.environ, "SIMCTL_CHILD_SLEVO_POST_PROBE": phase},
                 check=True,
             )
-            server.issue = phase == "initial"
+            server.initial = phase == "initial"
+            server.issue = server.initial
             verify(server, "123", REPLY if server.issue else CONFIRM)
             server.issue = False
             verify(server, "", THREAD if phase == "initial" else CONFIRM)

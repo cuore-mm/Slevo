@@ -6,7 +6,8 @@ Apple SiliconのMacで、XcodeとiOS 17.2以降のシミュレーター、JDK 17
 1. リポジトリのルートで `open iosApp/Slevo.xcodeproj` を実行する。
 2. Xcodeの実行先にiPhoneシミュレーターを選び、`⌘R` で起動する。ビルド時にGradleが `:shared` をコンパイルする。
 3. 「Slevo 動作確認」の2レスが表示されることを確認する。
-4. 「DATのURL」にShift_JISのDATファイルのURLを入力し、「DATを取得」を押す。スレッドの閲覧用HTMLは対象外。
+4. 「板一覧」を開き、板名やカテゴリで検索する。板、スレッドの順に選ぶとレスを表示する。「戻る」で直前の一覧に戻る。
+   DATを直接開く場合は「DATのURL」にShift_JISのDATファイルのURLを入力し、「DATを取得」を押す。スレッドの閲覧用HTMLは対象外。
 5. 「更新」を押す。前回末尾の改行を含む範囲を取得し、変更がなければ「変更なし」と表示する。
 6. サンプルに戻すには、入力欄を空にして「サンプルを表示」を押す。
 
@@ -33,7 +34,7 @@ python3 iosApp/verify_post.py
 通常起動時は送信しない。`initial` と `confirm` の両方に `OK` が出れば、次の確認に成功している。
 
 - 返信とスレ立てのURL、Referer、Content-Type、Shift_JISフォームがAndroid版の比較値と一致する。
-- 日本語、改行、記号、絵文字を含む固定データを使い、確認時は用意したhidden項目を送る。
+- 初回応答のShift_JIS確認HTMLを保存し、再起動後にKsoupでhidden項目を抽出して送る。日本語、改行、記号、絵文字を含む。
 - iOS標準ストアの書き出し後にアプリを再起動しても、今回発行したCookieだけを対象パスに送る。期限切れと別パスのCookieは送らない。
 
-実際の掲示板への投稿、確認HTMLからのhidden項目の抽出、Android版からのCookie移行は検証対象外。
+実際の掲示板への投稿とAndroid版からのCookie移行は検証対象外。

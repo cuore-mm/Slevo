@@ -76,7 +76,7 @@ private val consecutiveSpaces = Regex(" {2,}")
 private val numericReference = Regex("&#([0-9]+);")
 
 /** 検証画面用に改行と基本的な文字参照をテキストに戻す。 */
-private fun String.plainText() = replace(lineBreak, "\n").replace(tag, "")
+internal fun String.plainText() = replace(lineBreak, "\n").replace(tag, "")
     .replace(consecutiveSpaces, " ")
     .replace(numericReference) { match ->
         val code = match.groupValues[1].toIntOrNull()

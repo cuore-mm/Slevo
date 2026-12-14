@@ -1,5 +1,7 @@
 package slevo
 
+import com.fleeksoft.ksoup.Ksoup
+
 /** Android版と同じ順序で初回の投稿項目と確認画面のhidden項目を組み立てる。 */
 internal sealed interface PostForm {
     val fields: List<Pair<String, String>>
@@ -29,6 +31,18 @@ internal data class Author(val name: String, val mail: String) {
 }
 
 private const val HEX = "0123456789ABCDEF"
+
+/** 書き込み確認画面のフォームから、名前付きhidden項目だけを順に取得する。 */
+internal fun parseConfirmation(html: String): PostForm.Confirmation {
+    val document = Ksoup.parse(html)
+    require("書き込み確認" in document.title()) { "書き込み確認画面ではありません" }
+    val fields = document.select("form input[type=hidden]").mapNotNull { input ->
+        val name = input.attr("name")
+        if (name.isEmpty()) null else name to input.attr("value")
+    }
+    require(fields.isNotEmpty()) { "確認項目がありません" }
+    return PostForm.Confirmation(fields)
+}
 
 /** OkHttp FormBodyに合わせて、空白を %20、プラス記号を %2B として送る。 */
 internal fun PostForm.encode(shiftJis: (String) -> ByteArray): ByteArray {

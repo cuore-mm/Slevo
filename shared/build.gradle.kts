@@ -14,6 +14,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
+            implementation("com.fleeksoft.ksoup:ksoup:0.2.5")
             implementation(compose.runtime)
             implementation("io.ktor:ktor-client-core:3.3.1")
         }

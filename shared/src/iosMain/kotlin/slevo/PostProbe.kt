@@ -7,11 +7,13 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import platform.Foundation.HTTPShouldHandleCookies
 import platform.Foundation.NSHTTPCookieStorage
 import platform.Foundation.NSURLSession
+import platform.Foundation.NSUserDefaults
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -40,10 +42,7 @@ suspend fun runPostProbe(confirmation: Boolean) {
             "" to PostForm.Thread("demo", "日本語", "456", author, message),
         )
         for ((key, initial) in forms) {
-            val form = if (confirmation) {
-                PostForm.Confirmation(listOf("token" to "a+b=", "time" to "456") + author.fields(message))
-            } else initial
-            client.sendProbe(key, form)
+            client.sendProbe(key, initial, confirmation)
         }
         // --- 再起動前に共有Cookieストアの書き出しを待つ ---
         suspendCoroutine { done ->
@@ -53,13 +52,26 @@ suspend fun runPostProbe(confirmation: Boolean) {
     }
 }
 
-/** Android版と同じRefererとフォーム形式で、テストサーバーに1件送る。 */
-private suspend fun HttpClient.sendProbe(key: String, form: PostForm) {
+/** 初回の確認HTMLを検証用に保存し、再起動後はそのhidden項目から送信する。 */
+private suspend fun HttpClient.sendProbe(key: String, initial: PostForm, confirmation: Boolean) {
+    val defaults = NSUserDefaults.standardUserDefaults
+    val storageKey = "localProbeConfirmation$key"
+    val form = if (confirmation) {
+        parseConfirmation(checkNotNull(defaults.stringForKey(storageKey)))
+    } else {
+        defaults.removeObjectForKey(storageKey)
+        initial
+    }
     val response = post("$ORIGIN/test/bbs.cgi?guid=ON") {
         header("Referer", "$ORIGIN/test/read.cgi/demo/$key")
         contentType(ContentType.Application.FormUrlEncoded)
         setBody(form.encode(::encodePostValue))
     }
     check(response.status.value == 200) { "HTTP ${response.status.value}" }
-    check(response.bodyAsText() == "OK")
+    if (confirmation) {
+        check(response.bodyAsText() == "OK")
+        defaults.removeObjectForKey(storageKey)
+    } else {
+        defaults.setObject(response.bodyAsBytes().decodeDat(), forKey = storageKey)
+    }
 }
