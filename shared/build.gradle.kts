@@ -22,6 +22,10 @@ kotlin {
             implementation(compose.material3)
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.5")
         }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation("io.ktor:ktor-client-mock:3.3.1")
+        }
     }
 }
