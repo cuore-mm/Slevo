@@ -18,6 +18,8 @@ local.properties
 
 # IDE
 .idea/
+xcuserdata/
+.kotlin/
 *.iml
 
 # Backups

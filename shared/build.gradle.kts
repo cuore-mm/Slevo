@@ -1,0 +1,27 @@
+plugins {
+    kotlin("multiplatform")
+    alias(libs.plugins.kotlin.compose)
+    id("org.jetbrains.compose") version "1.9.1"
+}
+
+kotlin {
+    jvm()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "SlevoShared"
+            isStatic = true
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(compose.runtime)
+            implementation("io.ktor:ktor-client-core:3.3.1")
+        }
+        iosMain.dependencies {
+            implementation("io.ktor:ktor-client-darwin:3.3.1")
+            implementation(compose.material3)
+            implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.5")
+        }
+        commonTest.dependencies { implementation(kotlin("test")) }
+    }
+}
