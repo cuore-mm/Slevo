@@ -2,7 +2,7 @@
 
 [KMP移行計画](kmp-migration-plan.md)に対応する技術調査メモ。調査時点は `04abe23e`。
 依存関係は [バージョンカタログ](../../gradle/libs.versions.toml)と [Androidアプリのビルド設定](../../app/build.gradle.kts)を参照。
-以下は検証前のソースと依存関係から判断したリスク。iOSで確認した範囲と採用候補の評価は[フェーズ0の検証結果](kmp-verification-results.md)を参照。
+以下はソースと依存関係から判断したリスク。iOSで確認した範囲は[フェーズ0の検証結果](kmp-verification-results.md)、レビュー後の優先順位と採用判断は[移行計画](kmp-migration-plan.md)を参照。
 
 ## 最初に検証する掲示板固有の処理
 
@@ -29,7 +29,7 @@ Android専用の依存は `androidMain` や `app/` に残せる。共有コー�
 | Jsoup 1.17.2 | レス本文、板メニュー | Ksoupを既存のHTML入力で評価する |
 | Activity Compose、Core KTX、AndroidX Browser | 画面起動、権限、外部アプリ連携 | OS別に実装し、結果を共有画面へ渡す |
 | Coil 3.3.0のOkHttp連携とGIFデコーダー | 画像取得、アニメーション再生 | CoilのKtor連携とiOS対応デコーダーを個別に検証する |
-| Telephoto `zoomable-image-coil3` 0.18.0 | ピンチ、ダブルタップ、画像ページ切り替え | [現行版の公開メタデータ](https://repo.maven.apache.org/maven2/me/saket/telephoto/zoomable-image-coil3/0.18.0/zoomable-image-coil3-0.18.0.module)にはAndroid向けのみ。更新版か代替実装を検証する |
+| Telephoto `zoomable-image-coil3` 0.18.0 | ピンチ、ダブルタップ、画像ページ切り替え | [現行版の公開メタデータ](https://repo.maven.apache.org/maven2/me/saket/telephoto/zoomable-image-coil3/0.18.0/zoomable-image-coil3-0.18.0.module)にはAndroid向けのみ。巨大画像の部分デコードとCoil連携を持つZoomImageを第一候補としてZoomableと比較する |
 
 ### KMP対応と現行コードの互換性を分けて確認するもの
 
@@ -71,6 +71,7 @@ Coroutines、Flow、`kotlinx.serialization`、Kermitは共有コードでも利�
 |---|---|
 | [外部URLからの起動](url-handling.md) | AndroidのIntent Filterと異なり、Universal Linksには対象ドメインの協力が必要。第三者の掲示板URLにはShare ExtensionやURL貼り付けを検討する |
 | HTTPの掲示板と画像 | App Transport Security（ATS）が平文HTTPや古いTLSの接続を制限する。ユーザー追加の掲示板も含めて対応範囲を決める |
+| 証明書の信頼性 | iOSの自動テストで実サーバーへの差分取得時に `-1202` が発生した。ATSの例外設定とは別に、証明書チェーンと実行環境の信頼設定を調べる |
 | 投稿結果とブラウザ | `ResponseWebViewDialog` の代替はWKWebView、Custom Tabsの代替はSFSafariViewController。文字コードとリンク遷移を確認する |
 | [レス一覧](thread-response-list.md)と画像ビューア | 画面端の戻る操作と横スワイプ、ズーム、タブ操作が競合し得る。キーボード表示時の投稿欄も実機で確認する |
 | 画像選択、保存、共有、コピー | MediaStore、FileProvider、IntentをPhotosPicker、PhotoKit、共有シート、UIPasteboardに置き換える |

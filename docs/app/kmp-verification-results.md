@@ -3,7 +3,7 @@
 2026年12月15日、`feature/migrate-kmp` の `5f5f7654` までを対象とした記録。
 [移行計画](kmp-migration-plan.md)のフェーズ0で調べた[技術的な障壁](kmp-migration-risks.md)のうち、閲覧、投稿フォーム、保存、画像表示についてまとめる。
 
-**フェーズ1の依存整理に進める。** iOSで実際の5chを閲覧でき、投稿フォームと保存処理も検証環境で動作した。
+**フェーズ1の共通基盤整備に進める。** iOSで実際の5chを閲覧でき、投稿フォームと保存処理も検証環境で動作した。
 本番では既存Android版の仕様とコードを基準にする。検証用の簡易パーサー、画面、DBには、NG判定や既読管理、既存データの移行処理が含まれていない。
 
 ## 何をどこまで確認したか
@@ -23,7 +23,7 @@ Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実�
 
 ## 本番移行での扱い
 
-バージョンは[検証モジュール](../../shared/build.gradle.kts)と[バージョンカタログ](../../gradle/libs.versions.toml)の検証時点の値。
+バージョンは[検証モジュール](../../shared/build.gradle.kts)と[バージョンカタログ](../../gradle/libs.versions.toml)の検証時点の値。以下の採用候補は[移行計画のレビュー](https://chatgpt.com/s/t_6b20b03b18c481919e06a08e80039f59)を踏まえて整理した。
 
 | 技術 | 判断 |
 |---|---|
@@ -31,14 +31,15 @@ Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実�
 | Ktor 3.3.1、Darwin、Foundation | iOSの通信と文字変換の候補。Android側はOkHttpエンジンで比較し、既存の通信仕様を共有コードに移す |
 | Ksoup 0.2.5 | 板メニューと投稿確認HTMLではJsoupの代替候補。Android版の `PostParser` が扱う成功・警告・エラーも移植する |
 | Room 2.7.0、SQLite Bundled 2.5.0、Preferences DataStore 1.2.1 | 継続採用の候補。検証用の `ProbeDatabase` は分離し、既存Android版のスキーマと設定キーを維持する |
-| Coil 3.3.0、Skia、Zoomable 2.9.0 | 静止画はCoilとKtorを使える。GIFの全フレーム展開は小規模検証用。Telephotoの `zoomable-image-coil3` 0.18.0と0.19.0にはiOS向け配布がなく、Zoomableを代替候補とする |
+| Coil 3.3.0、Skia、Zoomable 2.9.0 | 静止画はCoilとKtorを使う。Telephotoの `zoomable-image-coil3` 0.18.0と0.19.0にはiOS向け配布がない。本番の第一候補は[ZoomImage](https://github.com/panpf/zoomimage)で、検証済みのZoomableと比較する。iOSのGIFは全フレーム保持から少数フレームを保持する方式に変更する |
+| DI・ナビゲーション | Metroを第一候補とする。ナビゲーションは既存のNavigation 2を基準にNavigation 3と比較する。どちらも採用判断に必要な検証は未実施 |
 
 ## 次に進める作業
 
 1. Android版のDAT解析、投稿、Cookie、保存データの入出力例を匿名化してテストに残す。実データの比較を繰り返せるようにする。
 2. `:shared` のAndroidターゲットと `:app` からの接続を整える。現状の `jvm()` は共通コードのテスト用で、Android版はまだ共有実装を使用していない。
-3. まず文字変換とパーサーを移し、同じ入力をAndroidとiOSで比較する。通信と永続化は上表の未確認項目を解消してから切り替える。
-4. UI移植前にDI、Moshiの置き換え、リソース、画面遷移を検証する。並行してApp Storeの匿名投稿・成人向けコンテンツの扱い、ATS、外部URLの受け取り方を決める。
+3. App Store審査要件と証明書エラーを優先し、ライブラリの比較とiOS実機の確認は共通基盤の整備と並行して進める。
+4. 板一覧・スレ一覧から、既存Android版の処理と画面を一緒に移す。通信と永続化は対象機能の互換性を確認してから切り替える。詳細は[移行計画](kmp-migration-plan.md)を参照。
 
 ## 再検証の入口
 
