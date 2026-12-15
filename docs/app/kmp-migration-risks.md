@@ -78,10 +78,9 @@ Coroutines、Flow、`kotlinx.serialization`、Kermitは共有コードでも利�
 | ファイル選択 | AndroidのStorage Access Frameworkと `ContentResolver` に代わり、UIDocumentPickerとFileManagerでバックアップを扱う |
 | 音声検索、振動、アプリ設定 | Speech、UIKitの触覚フィードバック、設定画面への遷移をOS別に実装する。権限拒否時の操作を確認する |
 | 返信通知と自動更新 | UserNotificationsの通知許可とバックグラウンドでのレス取得は別の制約を受ける。一定間隔での取得を前提にしない |
-| App Store審査 | [ガイドライン1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content)に照らし、匿名投稿、成人向け掲示板、フィルタリング、通報、ブロック、問い合わせ先、年齢レーティングを早期に検討する |
 
 ## ビルドとテストの障壁
 
 - **プロジェクト構成**：現状は `:app` のみ。AGP 9.0.1、Kotlin 2.2.10、CMP、KSP、Xcodeの対応範囲を確認し、KMPライブラリをAndroidアプリから分離する。
 - **テスト環境**：JUnit 4、MockK、Robolectric、Espressoの既存テストだけではKotlin/Nativeでの差を検出できない。共通の入力例を `kotlin.test` で両OSに実行し、Android固有のテストも維持する。
-- **配布環境**：APK向けの署名・成果物生成とは別に、macOSのCI、シミュレーター、実機署名、TestFlight配布を用意する。長いスレッドや連続画像表示のメモリ使用量は実機で確認する。
+- **iOSの検証環境**：macOSのCI、シミュレーター、実機検証用の署名を用意する。長いスレッドや連続画像表示のメモリ使用量は実機で確認する。
