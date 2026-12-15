@@ -2,7 +2,7 @@
 
 [KMP移行計画](kmp-migration-plan.md)に対応する技術調査メモ。調査時点は `04abe23e`。
 依存関係は [バージョンカタログ](../../gradle/libs.versions.toml)と [Androidアプリのビルド設定](../../app/build.gradle.kts)を参照。
-以下はソースと依存関係から判断したリスクで、iOSでの動作検証は未実施。代替ライブラリは採用候補とする。
+以下は検証前のソースと依存関係から判断したリスク。iOSで確認した範囲と採用候補の評価は[フェーズ0の検証結果](kmp-verification-results.md)を参照。
 
 ## 最初に検証する掲示板固有の処理
 

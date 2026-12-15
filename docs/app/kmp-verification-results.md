@@ -1,0 +1,54 @@
+# SlevoのKMP・iOS技術検証結果
+
+2026年12月15日、`feature/migrate-kmp` の `5f5f7654` までを対象とした記録。
+[移行計画](kmp-migration-plan.md)のフェーズ0で調べた[技術的な障壁](kmp-migration-risks.md)のうち、閲覧、投稿フォーム、保存、画像表示についてまとめる。
+
+**フェーズ1の依存整理に進める。** iOSで実際の5chを閲覧でき、投稿フォームと保存処理も検証環境で動作した。
+本番では既存Android版の仕様とコードを基準にする。検証用の簡易パーサー、画面、DBには、NG判定や既読管理、既存データの移行処理が含まれていない。
+
+## 何をどこまで確認したか
+
+Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実機向けはKotlinコードのコンパイルまでで、実機上の動作は未確認。
+
+| 対象 | 確認できたこと | 残る課題 |
+|---|---|---|
+| 板・スレッド・レス一覧 | 実際の `menu.5ch.io` のHTMLから板を抽出し、`subject.txt`、DATの順に取得して各画面を表示した | 他の掲示板、JSONメニュー、検索・戻る操作の手動確認 |
+| Shift_JISとDAT解析 | 同じ33レスのDATで、Android版とiOS版のデコード全文、タイトル、名前一覧、本文一覧のハッシュとレス件数が一致した。連続する半角空白の扱いを修正した | CP932固有文字、不正バイト、BE情報、リンク抽出、NG判定を含む比較。今回の実データはリポジトリに含めていない |
+| DAT差分 | 実サーバーではアプリで全文取得、curlで206を確認。保存した実DATをローカル配信し、iOSの206結合後のバイト列が全文と一致した。304、416、境界不一致はモックで確認した | iOS自動テストから実サーバーへの接続は証明書エラー `-1202`。実サーバーでのiOS差分取得は未確認 |
+| 返信・スレ立て | ローカルサーバーで初回と確認後のフォームをAndroid版のOkHttp出力とバイト単位で照合した。Shift_JISの確認HTMLからhidden項目を抽出し、絵文字、改行、記号も確認した | 実掲示板への投稿は未実施。実際の応答の種類、エラー処理、重複するhidden項目の扱いを確認する |
+| Cookie | 保存完了前に再起動すると再送に失敗した。共有ストアの書き出しを待つと、再起動後に対象Cookieだけが届いた。期限切れと別パスは除外された | 複数ドメイン、HostOnly、Secure、既存のCookie管理画面とバックアップ互換性 |
+| お気に入り・設定 | 検証専用DBと設定ファイルを使い、アプリを3回起動。お気に入りの登録・復元・解除と `tree_sort` の変更を確認した | Android版のDBバージョン1〜12の更新経路、既存設定、旧バックアップの復元と中断時の復旧 |
+| 静止画・GIF | ローカル配信のPNGを表示。2フレームのGIFは録画で赤と青の切り替えを確認し、別のテストで色、表示時間、展開上限を検証した | JPEG・WebP、長いGIF、大きな画像のメモリ使用量。検証版のGIFは入力4 MiB、200フレーム、合計4,194,304画素まで |
+| ズーム | コードから倍率を100%から250%に変更し、画面上で拡大を確認した | ピンチ、ダブルタップ、ドラッグの手動操作と、画像ページ切り替え・戻る操作との競合 |
+
+## 本番移行での扱い
+
+バージョンは[検証モジュール](../../shared/build.gradle.kts)と[バージョンカタログ](../../gradle/libs.versions.toml)の検証時点の値。
+
+| 技術 | 判断 |
+|---|---|
+| Compose Multiplatform 1.9.1、Lifecycle 2.9.5 | Xcode連携と起動部分を再利用する。画面とViewModelはAndroid版から移す。Material 3 Expressiveとナビゲーションは別途検証する |
+| Ktor 3.3.1、Darwin、Foundation | iOSの通信と文字変換の候補。Android側はOkHttpエンジンで比較し、既存の通信仕様を共有コードに移す |
+| Ksoup 0.2.5 | 板メニューと投稿確認HTMLではJsoupの代替候補。Android版の `PostParser` が扱う成功・警告・エラーも移植する |
+| Room 2.7.0、SQLite Bundled 2.5.0、Preferences DataStore 1.2.1 | 継続採用の候補。検証用の `ProbeDatabase` は分離し、既存Android版のスキーマと設定キーを維持する |
+| Coil 3.3.0、Skia、Zoomable 2.9.0 | 静止画はCoilとKtorを使える。GIFの全フレーム展開は小規模検証用。Telephotoの `zoomable-image-coil3` 0.18.0と0.19.0にはiOS向け配布がなく、Zoomableを代替候補とする |
+
+## 次に進める作業
+
+1. Android版のDAT解析、投稿、Cookie、保存データの入出力例を匿名化してテストに残す。実データの比較を繰り返せるようにする。
+2. `:shared` のAndroidターゲットと `:app` からの接続を整える。現状の `jvm()` は共通コードのテスト用で、Android版はまだ共有実装を使用していない。
+3. まず文字変換とパーサーを移し、同じ入力をAndroidとiOSで比較する。通信と永続化は上表の未確認項目を解消してから切り替える。
+4. UI移植前にDI、Moshiの置き換え、リソース、画面遷移を検証する。並行してApp Storeの匿名投稿・成人向けコンテンツの扱い、ATS、外部URLの受け取り方を決める。
+
+## 再検証の入口
+
+[iOS検証アプリの手順](../../iosApp/README.md)に従ってDebug版をインストールする。
+自動検証はリポジトリのルートから以下を順に実行する。投稿と保存のスクリプトは同じアプリを再起動するため、同時に実行しない。
+
+```sh
+mise exec -- ./gradlew :app:assembleDebug :app:testDebugUnitTest :shared:jvmTest :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64
+python3 iosApp/verify_post.py
+python3 iosApp/verify_storage.py
+```
+
+実際の5chの閲覧、保存したDATのAndroid版との比較、画像の録画とズーム確認は、このコマンド群には含まれない。
