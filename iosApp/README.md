@@ -38,3 +38,19 @@ python3 iosApp/verify_post.py
 - iOS標準ストアの書き出し後にアプリを再起動しても、今回発行したCookieだけを対象パスに送る。期限切れと別パスのCookieは送らない。
 
 実際の掲示板への投稿とAndroid版からのCookie移行は検証対象外。
+
+## RoomとDataStoreの再起動テスト
+
+シミュレーターを1台だけ起動し、最新のDebug版をインストールする。Xcodeの実行を停止し、リポジトリのルートで次を実行する。
+
+```sh
+python3 iosApp/verify_storage.py
+```
+
+スクリプトは起動ごとに別のアプリプロセスを使う。次の3行が順に表示されれば成功。
+
+1. `save: OK`：Roomにお気に入りを登録し、Preferences DataStoreの `tree_sort` をオンにする。
+2. `restore: OK`：日本語と絵文字を含むタイトル、設定値、今回の実行識別子を照合し、お気に入りを解除して設定をオフにする。
+3. `verify: OK`：お気に入りが存在せず、設定が明示的にオフであることを確認する。
+
+保存先はアプリ内の `Library/Application Support/StorageProbe/`。Android版の既存DBやバックアップの移行は対象外。

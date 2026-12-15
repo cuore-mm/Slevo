@@ -1,5 +1,6 @@
 plugins {
     kotlin("multiplatform")
+    id("com.google.devtools.ksp")
     alias(libs.plugins.kotlin.compose)
     id("org.jetbrains.compose") version "1.9.1"
 }
@@ -14,6 +15,9 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
+            implementation(libs.androidx.room.runtime)
+            implementation("androidx.sqlite:sqlite-bundled:2.5.0")
+            implementation(libs.androidx.datastore.preferences)
             implementation("com.fleeksoft.ksoup:ksoup:0.2.5")
             implementation(compose.runtime)
             implementation("io.ktor:ktor-client-core:3.3.1")
@@ -29,4 +33,10 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.3.1")
         }
     }
+}
+
+dependencies {
+    add("kspJvm", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
 }

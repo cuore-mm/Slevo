@@ -18,7 +18,13 @@ struct Slevo: App {
             Reader().ignoresSafeArea()
                 #if DEBUG
                 .task {
-                    guard let phase = ProcessInfo.processInfo.environment["SLEVO_POST_PROBE"] else { return }
+                    let environment = ProcessInfo.processInfo.environment
+                    if let phase = environment["SLEVO_STORAGE_PROBE"],
+                       let token = environment["SLEVO_STORAGE_TOKEN"] {
+                        await verifyStorage(phase: phase, token: token)
+                        return
+                    }
+                    guard let phase = environment["SLEVO_POST_PROBE"] else { return }
                     do {
                         try await PostProbeKt.runPostProbe(confirmation: phase == "confirm")
                     } catch {
@@ -28,4 +34,19 @@ struct Slevo: App {
                 #endif
         }
     }
+
+    #if DEBUG
+    /// 検証用ディレクトリを用意し、保存処理が完了した時点で実行元に通知する。
+    private func verifyStorage(phase: String, token: String) async {
+        do {
+            let directory = URL.applicationSupportDirectory.appending(path: "StorageProbe")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try await StorageProbeKt.runStorageProbe(directory: directory.path, phase: phase, token: token)
+            print("SLEVO_STORAGE_OK \(phase) \(token)")
+        } catch {
+            print("SLEVO_STORAGE_ERROR \(error)")
+        }
+        fflush(stdout)
+    }
+    #endif
 }
