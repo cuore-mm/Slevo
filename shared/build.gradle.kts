@@ -23,6 +23,9 @@ kotlin {
             implementation("io.ktor:ktor-client-core:3.3.1")
         }
         iosMain.dependencies {
+            implementation(libs.coil3.coil.compose)
+            implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coilComposeVersion.get()}")
+            implementation("net.engawapg.lib:zoomable:2.9.0")
             implementation("io.ktor:ktor-client-darwin:3.3.1")
             implementation(compose.material3)
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.5")

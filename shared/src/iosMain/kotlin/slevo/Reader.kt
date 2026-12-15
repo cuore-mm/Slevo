@@ -65,6 +65,7 @@ private data class ReaderUiState(
     val error: String? = null,
     val result: String = "",
     val page: Page = Page.Reader(),
+    val image: ImageProbe? = null,
 )
 
 /** 検証画面の寿命に合わせて通信とDATの解析を管理する。 */
@@ -77,7 +78,19 @@ private class ReaderViewModel(initialUrl: String) : ViewModel() {
         private set
 
     init {
-        load()
+        // 画像URLで起動した場合はDATとして取得しない。
+        if (isImageUrl(initialUrl)) openImage() else load()
+    }
+
+    /** GIFのフレームは表示中だけ保持し、静止画の取得はCoilに任せる。 */
+    fun openImage() = request {
+        val image = withContext(Dispatchers.Default) { client.loadImageProbe(state.url.trim()) }
+        state.copy(image = image, loading = false)
+    }
+
+    /** 画像を破棄して入力画面に戻す。 */
+    fun closeImage() {
+        state = state.copy(image = null)
     }
 
     /** URLの変更時に以前の取得結果をクリアする。 */
@@ -155,6 +168,10 @@ fun readerController(initialUrl: String) = ComposeUIViewController {
         Surface(Modifier.fillMaxSize()) {
             // --- 一覧間の移動 ---
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 18.dp)) {
+                state.image?.let {
+                    ImageViewer(it, reader::closeImage)
+                    return@Column
+                }
                 val page = state.page
                 val back = when (page) {
                     is Page.Boards -> Page.Reader()
@@ -242,11 +259,13 @@ fun readerController(initialUrl: String) = ComposeUIViewController {
                     onValueChange = reader::edit,
                     enabled = !state.loading,
                     singleLine = true,
-                    label = { Text("DATのURL（空欄でサンプル）") },
+                    label = { Text("DAT・画像のURL（空欄でサンプル）") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = { reader.load() }, enabled = !state.loading) {
+                val imageUrl = isImageUrl(state.url.trim())
+                Button(onClick = { if (imageUrl) reader.openImage() else reader.load() }, enabled = !state.loading) {
                     Text(when {
+                        imageUrl -> "画像を開く"
                         state.url.isBlank() -> "サンプルを表示"
                         state.thread != null -> "更新"
                         else -> "DATを取得"
