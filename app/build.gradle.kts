@@ -163,6 +163,7 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":composeApp"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.browser)

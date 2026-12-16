@@ -4,6 +4,7 @@ plugins {
     id("com.google.devtools.ksp")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    id("org.jetbrains.compose")
 }
 
 kotlin {
@@ -31,6 +32,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
         }
         iosMain.dependencies {
+            implementation(project(":composeApp"))
             implementation(libs.coil3.coil.compose)
             implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coilComposeVersion.get()}")
             implementation("net.engawapg.lib:zoomable:2.9.0")
@@ -44,6 +46,9 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.3.1")
         }
         commonTest { kotlin.srcDir("src/testFixtures/kotlin") }
+        iosTest.dependencies {
+            implementation("org.jetbrains.compose.ui:ui-test:1.9.3")
+        }
     }
 }
 

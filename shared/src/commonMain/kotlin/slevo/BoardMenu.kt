@@ -33,7 +33,7 @@ private val titleWhitespace = Regex("[ \\t\\r\\n]+")
 fun parseBoardMenu(text: String): List<MenuCategory>? {
     // HTML以外はJSONとして読み取る。
     if (!text.trimStart().startsWith("<")) {
-        return menuJson.decodeFromString<MenuResponse>(text).categories
+        return menuJson.decodeFromString<MenuResponse?>(text)?.categories
     }
     val document = Ksoup.parse(text)
     val container = document.selectFirst("font") ?: document.body()
@@ -64,10 +64,14 @@ fun parseBoardMenu(text: String): List<MenuCategory>? {
 }
 
 /** 行末の括弧をレス数として読み、重複するキーも掲載順に保持する。 */
-fun parseSubjects(text: String): List<Subject> = text.lineSequence().mapNotNull { line ->
-    // Android版と同じく、所定の形式に合わない行だけを除外する。
-    val match = subjectLine.matchEntire(line.trim()) ?: return@mapNotNull null
-    val (key, title, count) = match.destructured
-    val titleText = Ksoup.parseBodyFragment(title).body().wholeText().replace(titleWhitespace, " ").trim()
-    Subject(key, titleText, count.toIntOrNull() ?: 0)
-}.toList()
+fun parseSubjects(text: String, decodeTitle: (String) -> String = ::decodeSubjectTitle): List<Subject> =
+    text.splitToSequence('\n').mapNotNull { line ->
+        // Android版と同じく、所定の形式に合わない行だけを除外する。
+        val match = subjectLine.matchEntire(line.trim()) ?: return@mapNotNull null
+        val (key, title, count) = match.destructured
+        Subject(key, decodeTitle(title), count.toIntOrNull() ?: 0)
+    }.toList()
+
+/** HTML文字参照をデコードし、続けて記載された空白をまとめる。 */
+private fun decodeSubjectTitle(html: String): String =
+    Ksoup.parseBodyFragment(html).body().wholeText().replace(titleWhitespace, " ").trim()

@@ -1,5 +1,6 @@
 package slevo
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,11 +8,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.websarva.wings.android.slevo.ui.theme.slevoColorScheme
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
@@ -27,6 +30,10 @@ import platform.Foundation.NSShiftJISStringEncoding
 import platform.Foundation.NSString
 import platform.Foundation.create
 import kotlin.io.encoding.Base64
+import slevo.composeapp.BoardGrid
+import slevo.composeapp.ThreadRow
+import slevo.composeapp.ThreadRows
+import slevo.composeapp.boardListLabels
 
 // Androidと同じShift_JISの入力をオフラインでも確認できる2レス分のDAT。
 internal const val SAMPLE = "lryWs4K1grOC8Tw+PD4yMDI2LzEyLzE1IElEOmFiYzw+grGC8YLJgr+CzYFBaU9TgUk8YnI+" +
@@ -43,7 +50,7 @@ internal fun ByteArray.decodeDat(): String {
 }
 
 /** 板一覧から選択したスレッドまでの移動経路。 */
-private sealed interface Page {
+internal sealed interface Page {
     /** 板名またはカテゴリで絞り込み可能な板一覧。 */
     data class Boards(val entries: List<Board>, val query: String = "") : Page
 
@@ -55,12 +62,12 @@ private sealed interface Page {
 }
 
 /** 検証画面で選択可能な板と、そのカテゴリ名。 */
-private data class Board(val category: String, val name: String, val url: String)
+internal data class Board(val category: String, val name: String, val url: String)
 
 private val boardUrl = Regex("https://[a-z0-9-]+\\.5ch\\.io/[a-zA-Z0-9_-]+/")
 
 /** 現在の画面と直近の読み込み結果。 */
-private data class ReaderUiState(
+internal data class ReaderUiState(
     val url: String,
     val thread: DatThread? = null,
     val loading: Boolean = false,
@@ -71,11 +78,13 @@ private data class ReaderUiState(
 )
 
 /** 検証画面の寿命に合わせて通信とDATの解析を管理する。 */
-private class ReaderViewModel(initialUrl: String) : ViewModel() {
-    private var snapshot: DatSnapshot? = null
-    private val client = HttpClient(Darwin) {
+internal class ReaderViewModel(
+    initialUrl: String,
+    private val client: HttpClient = HttpClient(Darwin) {
         install(HttpTimeout) { requestTimeoutMillis = 20_000 }
-    }
+    },
+) : ViewModel() {
+    private var snapshot: DatSnapshot? = null
     private val catalog = BoardCatalog(client, ByteArray::decodeDat)
     var state by mutableStateOf(ReaderUiState(initialUrl))
         private set
@@ -163,11 +172,17 @@ private class ReaderViewModel(initialUrl: String) : ViewModel() {
 
 /** iOSの起動時に検証用のレス一覧を作成する。 */
 fun readerController(initialUrl: String) = ComposeUIViewController {
-    val reader = viewModel { ReaderViewModel(initialUrl) }
+    ReaderScreen(viewModel { ReaderViewModel(initialUrl) })
+}
+
+/** 検証アプリの画面を描画し、入力と画面遷移をViewModelへ伝える。 */
+@Composable
+internal fun ReaderScreen(reader: ReaderViewModel) {
     val state = reader.state
     val boardScroll = rememberLazyListState()
     val threadScroll = rememberLazyListState()
-    MaterialTheme {
+    val boardLabels = boardListLabels()
+    MaterialTheme(colorScheme = slevoColorScheme(isSystemInDarkTheme())) {
         Surface(Modifier.fillMaxSize()) {
             // --- 一覧間の移動 ---
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 18.dp)) {
@@ -186,10 +201,10 @@ fun readerController(initialUrl: String) = ComposeUIViewController {
                         onClick = { if (back == null) reader.boards() else reader.show(back) },
                         enabled = !state.loading,
                     ) {
-                        Text(if (back == null) "板一覧" else "‹ 戻る")
+                        Text(if (back == null) boardLabels.title else "‹ 戻る")
                     }
                     Text(when (page) {
-                        is Page.Boards -> "板一覧"
+                        is Page.Boards -> boardLabels.title
                         is Page.Threads -> page.board.name
                         is Page.Reader -> "Slevo  /  DAT検証"
                     }, style = MaterialTheme.typography.titleLarge)
@@ -207,51 +222,35 @@ fun readerController(initialUrl: String) = ComposeUIViewController {
                         },
                         enabled = !state.loading,
                         singleLine = true,
-                        label = { Text("板名・カテゴリで検索") },
+                        label = { Text(boardLabels.search) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     val boards = page.entries.filter {
                         it.name.contains(page.query, true) || it.category.contains(page.query, true)
                     }
-                    if (boards.isEmpty()) Text("該当する板はありません")
-                    LazyColumn(state = boardScroll) {
-                        items(boards, key = { it.url }) { board ->
-                            TextButton(
-                                onClick = {
-                                    threadScroll.requestScrollToItem(0)
-                                    reader.threads(page, board)
-                                },
-                                enabled = !state.loading,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(board.name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                                Text(board.category, style = MaterialTheme.typography.bodySmall)
-                            }
-                            HorizontalDivider()
-                        }
-                    }
+                    if (boards.isEmpty()) Text(boardLabels.empty)
+                    BoardGrid(
+                        boards = boards,
+                        name = Board::name,
+                        onSelect = { board ->
+                            threadScroll.requestScrollToItem(0)
+                            reader.threads(page, board)
+                        },
+                        state = boardScroll,
+                        enabled = !state.loading,
+                    )
                     return@Column
                 }
 
                 // --- スレッド一覧 ---
                 if (page is Page.Threads) {
-                    LazyColumn(state = threadScroll) {
-                        items(page.entries, key = { it.key }) { subject ->
-                            TextButton(
-                                onClick = { reader.load(subject.datUrl(page.board.url), Page.Reader(page)) },
-                                enabled = !state.loading,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    subject.title,
-                                    Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text("${subject.count} レス", Modifier.padding(start = 8.dp))
-                            }
-                            HorizontalDivider()
-                        }
+                    ThreadRows(page.entries, Subject::key, threadScroll) { subject ->
+                        ThreadRow(
+                            title = AnnotatedString(subject.title),
+                            resCount = subject.count,
+                            onSelect = { reader.load(subject.datUrl(page.board.url), Page.Reader(page)) },
+                            enabled = !state.loading,
+                        )
                     }
                     return@Column
                 }

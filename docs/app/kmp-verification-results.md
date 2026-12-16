@@ -40,7 +40,13 @@ Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実�
 - [共通の合成データ](../../shared/src/testFixtures/kotlin/slevo/BoardBrowsingFixture.kt)を使い、HTML・JSONの板メニューと `subject.txt` の結果をAndroid版の期待値と照合した。共有コードのHTTP 304と、iOSでのShift_JIS応答の変換もテストした。
 - iOS検証アプリは共有の取得・解析処理を使う。Android版の本番処理は機能移植時に切り替える。Ktor 3.3.1のOkHttpエンジンはOkHttp 5.1.0を要求するため、既存の4.12.0を使うAndroid版への導入は依存関係を検証してから行う。
 
-次は板一覧とスレ一覧を、既存Android版の処理と画面を基準に移す。DAT、投稿、Cookie、保存データの比較データは各機能の切り替え前に追加する。証明書エラーの調査やライブラリの比較は[移行計画](kmp-migration-plan.md)に従って並行する。
+## フェーズ2の結果
+
+- 共通の板グリッドとスレッド行、配色、文言を `composeApp/` に置いた。両OSで板メニューの解析と `subject.txt` の項目抽出も共有する。
+- Androidエミュレーターで `5ch.io` のニュースカテゴリからニュース速報+を開いた。スレタイ、日時、勢い、レス数を表示し、戻る操作で元の板一覧に戻った。
+- iOSシミュレーターでは、固定の板メニューと `subject.txt` を使う `BoardBrowsingUiTest` で、板の選択、スレ一覧とレス数の表示、板一覧への復帰を確認した。Xcodeのビルドと実アプリの起動も確認した。
+
+Androidのタブ、ViewModel、RoomのRepositoryと通信クライアントは既存のものを使う。iOSにはAndroidの登録サービス管理、既読履歴、並べ替えの状態をまだ移していない。次は[フェーズ3](kmp-migration-plan.md)で既存データを保ちながら永続化を移す。
 
 ## 再検証の入口
 

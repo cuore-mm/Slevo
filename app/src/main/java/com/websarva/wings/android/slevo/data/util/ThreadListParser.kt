@@ -3,42 +3,23 @@ package com.websarva.wings.android.slevo.data.util
 import androidx.core.text.HtmlCompat
 import com.websarva.wings.android.slevo.data.model.ThreadDate
 import com.websarva.wings.android.slevo.data.model.ThreadInfo
+import slevo.parseSubjects
 
 object ThreadListParser {
+    /** 共通の掲載順でAndroidのタイトル表記と勢い・日時を持つスレ一覧を作る。 */
     fun parseSubjectTxt(text: String): List<ThreadInfo> {
-        val threads = mutableListOf<ThreadInfo>()
-        val regex = Regex("""^(\d+)\.dat<>(.+?)\s+\((\d+)\)$""")
-        val currentUnixTime = System.currentTimeMillis() / 1000 // 現在のUNIX時間（秒）
-
-        text.split("\n").forEach { line ->
-            if (line.isNotBlank()) {
-                val trimmedLine = line.trim()
-                val match = regex.find(trimmedLine)
-                if (match != null) {
-                    val (key, titleHtml, resCountStr) = match.destructured
-                    val title =
-                        HtmlCompat.fromHtml(titleHtml, HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
-                    val resCount = resCountStr.toIntOrNull() ?: 0
-
-                    val derived = ThreadInfoDerivedCalculator.calculate(
-                        threadKey = key,
-                        resCount = resCount,
-                        nowSeconds = currentUnixTime,
-                    )
-
-                    threads.add(
-                        ThreadInfo(
-                            title = title,
-                            key = key,
-                            resCount = resCount,
-                            date = derived.date,
-                            momentum = derived.momentum
-                        )
-                    )
-                }
+        val currentUnixTime = System.currentTimeMillis() / 1000
+        return parseSubjects(text) { HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString() }
+            .map { subject ->
+                val derived = ThreadInfoDerivedCalculator.calculate(subject.key, subject.count, currentUnixTime)
+                ThreadInfo(
+                    title = subject.title,
+                    key = subject.key,
+                    resCount = subject.count,
+                    date = derived.date,
+                    momentum = derived.momentum,
+                )
             }
-        }
-        return threads
     }
 
     /**

@@ -5,7 +5,7 @@ Android版を継続してリリースしながら、Kotlin Multiplatform（KMP�
 
 ## 現在地
 
-[検証結果と残課題](kmp-verification-results.md)を参照。フェーズ1では `:shared` をAndroid版に接続し、板・スレ一覧の合成データを使った比較を両OSで確認した。次はフェーズ2の機能移植。
+[検証結果と残課題](kmp-verification-results.md)を参照。フェーズ2では板・スレ一覧の描画と入力の解析を両OSで共通化した。Androidの保存処理と画面遷移は、既存ユーザーのデータとタブの挙動を保つためアプリ側に残している。
 本番の仕様と実装の基準は既存のAndroid版とする。検証アプリで動いた技術とテストを活用し、各機能は互換性を確認してから共有実装に切り替える。
 
 ## 検証用アプリの配置
@@ -17,7 +17,7 @@ Android版を継続してリリースしながら、Kotlin Multiplatform（KMP�
 | `app/` | 既存Androidアプリ。機能ごとに共有実装へ切り替える | 既存 |
 | `shared/` | `commonMain` に通信・解析・保存処理、`commonTest` に互換性テストを置く。OS固有の実装は `androidMain` と `iosMain` に置く | フェーズ0 |
 | `iosApp/` | XcodeプロジェクトとiOSの起動処理。検証後も製品版の起動部分として使う | フェーズ0 |
-| `composeApp/` | 両OSで使う画面、テーマ、ナビゲーション、リソースをまとめるKMPモジュール | フェーズ2 |
+| `composeApp/` | 両OSで使う画面、配色、リソースをまとめるKMPモジュール | フェーズ2 |
 
 検証中は `shared/` の `iosMain` に最小限のCMP画面を置き、`iosApp/` から呼び出す。
 Android版との比較に使う入力データと検証対象の実装を同じ変更で管理できる。
@@ -75,8 +75,8 @@ Kotlin、CMP、KSP、AGP、Xcodeの組み合わせをローカルで確認する
 
 ## フェーズ2：板一覧・スレ一覧を機能単位で移す
 
-1. Android版のModel、Parser、DataSource、Repository、ViewModel、UiState、画面を板一覧・スレ一覧に必要な範囲で移す。保存が必要な箇所はフェーズ3の手順を先行する。
-2. `composeApp/` にテーマと[Compose Multiplatform Resources](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-multiplatform-resources.html)を導入する。フェーズ0で比較したナビゲーションを使い、画面選択と戻る操作を確認する。
+1. HTML・JSONの板メニューと `subject.txt` の構文解析を共有する。Androidの通信、RoomのRepository、ViewModelとUiStateは接続先として維持し、保存処理の移行はフェーズ3で扱う。
+2. `composeApp/` の一覧、配色と[Compose Multiplatform Resources](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-multiplatform-resources.html)を両OSの画面から使う。AndroidのNavigation 2とタブ、iOSの戻る操作を維持する。
 3. 同じ板メニューと `subject.txt` を使い、カテゴリ、掲載順、タイトル、件数、URLをAndroid版と比較する。
 
 完了条件：AndroidとiOSで同じ正式な板一覧・スレ一覧を使い、板を選んでスレ一覧を表示し、板一覧に戻れる。

@@ -1,25 +1,18 @@
 package com.websarva.wings.android.slevo.ui.board.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -36,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.R
@@ -56,6 +48,8 @@ import java.text.DecimalFormat
 import java.util.Calendar
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
+import slevo.composeapp.ThreadRow
+import slevo.composeapp.ThreadRows
 
 /**
  * 板画面のスレッド一覧を描画し、タップや長押し操作を通知する。
@@ -144,35 +138,23 @@ fun BoardScreen(
                 }
             ) {
             // --- Thread list ---
-            LazyColumn(
+            ThreadRows(
+                threads = threads,
+                key = ThreadInfo::key,
                 modifier = Modifier
                     .fillMaxSize()
                     .consumeWindowInsets(contentPadding),
                 state = listState,
-                contentPadding = contentPadding,
-            ) {
-                // リスト全体の先頭に区切り線を追加
-                if (threads.isNotEmpty()) { // リストが空でない場合のみ線を表示
-                    item {
-                        HorizontalDivider()
-                    }
-                }
-
-                itemsIndexed(
-                    items = threads,
-                    key = { _, item -> item.key }
-                ) { _, thread ->
-                    ThreadCard(
-                        threadInfo = thread,
-                        onClick = onClick,
-                        onLongClick = { onLongClick(thread) },
-                        searchQuery = searchQuery,
-                        momentumMean = momentumMean,
-                        momentumStd = momentumStd
-                    )
-                    // 各アイテムの下に区切り線を表示
-                    HorizontalDivider()
-                }
+                padding = contentPadding,
+            ) { thread ->
+                ThreadCard(
+                    threadInfo = thread,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    searchQuery = searchQuery,
+                    momentumMean = momentumMean,
+                    momentumStd = momentumStd,
+                )
             }
             SlevoLazyColumnScrollbar(
                 modifier = Modifier
@@ -219,33 +201,22 @@ fun ThreadCard(
         colorFraction
     )
 
-    // --- Layout ---
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = { onClick(threadInfo) },
-                onLongClick = { onLongClick(threadInfo) }
-            )
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        // --- Title ---
-        val baseTitle = remember(threadInfo.title) { AnnotatedString(threadInfo.title) }
-        val highlightBackground = MaterialTheme.colorScheme.tertiaryContainer
-        val highlightedTitle = rememberHighlightedText(
-            baseText = baseTitle,
-            rawContent = threadInfo.title,
-            searchQuery = searchQuery,
-            highlightColor = highlightBackground
-        )
-        Text(
-            text = highlightedTitle,
-            color = if (threadInfo.isVisited)
-                MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.padding(4.dp))
-        // --- Metadata row ---
-        Row{
+    // --- Title ---
+    val baseTitle = remember(threadInfo.title) { AnnotatedString(threadInfo.title) }
+    val highlightedTitle = rememberHighlightedText(
+        baseText = baseTitle,
+        rawContent = threadInfo.title,
+        searchQuery = searchQuery,
+        highlightColor = MaterialTheme.colorScheme.tertiaryContainer,
+    )
+    // --- Metadata ---
+    ThreadRow(
+        title = highlightedTitle,
+        resCount = threadInfo.resCount,
+        onSelect = { onClick(threadInfo) },
+        onLongPress = { onLongClick(threadInfo) },
+        visited = threadInfo.isVisited,
+        leading = {
             if (showInfo) {
                 if (threadInfo.isNew && !threadInfo.isVisited) {
                     Text(
@@ -275,7 +246,8 @@ fun ThreadCard(
                     style = MaterialTheme.typography.labelMedium
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
+        },
+        beforeCount = {
             if (showInfo) {
                 Text(
                     text = momentumFormatter.format(threadInfo.momentum),
@@ -285,12 +257,8 @@ fun ThreadCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
-            Text(
-                text = threadInfo.resCount.toString().padStart(4),
-                modifier = Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace
-            )
+        },
+        afterCount = {
             if (threadInfo.newResCount > 0) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -304,8 +272,8 @@ fun ThreadCard(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
-        }
-    }
+        },
+    )
 }
 
 @Preview(showBackground = true)

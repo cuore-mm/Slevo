@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_list">板一覧</string>
+    <string name="board_search">板名・カテゴリで検索</string>
+    <string name="no_boards">該当する板はありません</string>
+</resources>
