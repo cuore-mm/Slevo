@@ -3,24 +3,28 @@ package slevo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import slevo.BoardBrowsingFixture as Fixture
 
 /** HTMLメニューからDATの取得先までの対応を検証する。 */
 class BoardMenuTest {
+    /** Android側の互換性テストと同じ合成メニューを解析する。 */
     @Test
-    fun skipsExternalLinksAndRetainsCategoryOrder() {
-        val boards = parseBoards(
-            """<font><a href="https://a.5ch.io/help/">案内</a><B>雑談</B><br>
-                <A HREF=https://a.5ch.io/demo/>板&amp;板</A>
-                <a href="https://a.5ch.io.example.org/demo/">外部</a>
-                <b>ニュース</b><a href="https://b.5ch.io/b/">速報</a></font>"""
-        )
-        assertEquals(listOf("雑談", "ニュース"), boards.map { it.category })
-        assertEquals("板&板", boards.first().name)
-        val list = boards.first().parseSubjects(
-            "12.dat<>題名 (1) &amp; 続き (23)\r\n../13.dat<>不正 (1)\n12.dat<>重複 (2)"
-        )
-        assertEquals(Subject("題名 (1) & 続き", 23, "https://a.5ch.io/demo/dat/12.dat"), list.single())
+    fun htmlAndJsonMatchAndroidBaseline() {
+        assertEquals(Fixture.htmlCategories, parseBoardMenu(Fixture.html)?.boardNamesAndUrls())
+        assertEquals(Fixture.jsonCategories, parseBoardMenu(Fixture.json)?.boardNamesAndUrls())
     }
+
+    /** Android側と同じ掲載順、タイトル、レス数、DAT URLを得る。 */
+    @Test
+    fun subjectsMatchAndroidBaseline() {
+        assertEquals(Fixture.threads, parseSubjects(Fixture.subject).map { thread ->
+            Triple(thread.title, thread.count, thread.datUrl(Fixture.BOARD_URL))
+        })
+    }
+
+    /** Androidと同じ形式でカテゴリ名と板名・URLを比較する。 */
+    private fun List<MenuCategory>.boardNamesAndUrls() =
+        map { category -> category.name to category.boards.map { it.name to it.url } }
 
     @Test
     fun extractsOnlyNamedHiddenFieldsOfConfirmation() {

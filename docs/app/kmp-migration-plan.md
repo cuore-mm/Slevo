@@ -5,7 +5,7 @@ Android版を継続してリリースしながら、Kotlin Multiplatform（KMP�
 
 ## 現在地
 
-[フェーズ0の検証結果と残課題](kmp-verification-results.md)を踏まえ、フェーズ1の共通基盤整備に着手できる。
+[検証結果と残課題](kmp-verification-results.md)を参照。フェーズ1では `:shared` をAndroid版に接続し、板・スレ一覧の合成データを使った比較を両OSで確認した。次はフェーズ2の機能移植。
 本番の仕様と実装の基準は既存のAndroid版とする。検証アプリで動いた技術とテストを活用し、各機能は互換性を確認してから共有実装に切り替える。
 
 ## 検証用アプリの配置
@@ -53,7 +53,7 @@ Android版との比較に使う入力データと検証対象の実装を同じ�
 
 `com.android.kotlin.multiplatform.library` で `:shared` にAndroidターゲットを追加し、`app/` のAndroidアプリを分離した構成を維持する。
 最初の変更では `:app` から `:shared` を参照させ、既存Android版のデバッグビルドと単体テストをXcodeに依存せず通す。iOSは `:shared` のフレームワークを含めて `iosApp/` をビルドし、シミュレーターで起動する。機能の切り替えはこの確認の後に進める。
-Kotlin、CMP、KSP、AGP、Xcodeの組み合わせを確認し、macOS CIにiOSコンパイル、シミュレーターテスト、Xcodeビルドを追加する。
+Kotlin、CMP、KSP、AGP、Xcodeの組み合わせをローカルで確認する。iOSのビルドとシミュレーターテストは手元のMacで実行する。
 
 文字変換、DAT、HTML、投稿、Cookieの互換性テストには、匿名化した入力例か合成データを使う。実際の掲示板や個人データに依存せず、Android版と比較できるようにする。
 以下の移行は各機能に必要な範囲から進める。
@@ -61,7 +61,7 @@ Kotlin、CMP、KSP、AGP、Xcodeの組み合わせを確認し、macOS CIにiOS�
 | 現在の依存 | 移行方針 | 確認する挙動 |
 |---|---|---|
 | `java.nio.charset.Charset` | 文字コード変換のインターフェースを定義し、AndroidはCharset、iOSはCore Foundationなどで実装する | 変換不能文字と投稿フォーム |
-| OkHttp、HttpLoggingInterceptor | Ktor Clientを使い、AndroidはOkHttp、iOSはDarwinを選ぶ。Androidでは既存クライアントを使う経路から比較する | 圧縮、リダイレクト、差分取得、InterceptorとCookieの挙動 |
+| OkHttp、HttpLoggingInterceptor | Ktor Clientを使い、AndroidはOkHttp、iOSはDarwinを選ぶ。Ktor 3.3.1のOkHttpエンジンはOkHttp 5.1.0に依存するため、Androidの現行4.12.0からの更新と既存クライアントを使う経路を、通信の切り替え前に検証する | 圧縮、リダイレクト、差分取得、InterceptorとCookieの挙動 |
 | `okhttp3.Cookie`、`PersistentCookieJar` | 共通の保存モデルと管理方針を定義し、送信と永続化を分離する | Domain、Path、期限、Secure、HostOnly、再起動後の送信、個別削除とバックアップ |
 | Jsoup | Ksoupを既存の解析例で評価する | レス本文と板一覧 |
 | Moshi | `kotlinx.serialization` に移す | 既存JSONのキー、既定値、欠損値、バックアップ互換性 |
@@ -116,7 +116,7 @@ Kotlin、CMP、KSP、AGP、Xcodeの組み合わせを確認し、macOS CIにiOS�
 ## フェーズ6：実機とAndroid更新時の動作を検証する
 
 - Androidの既存テストは継続し、RobolectricとEspressoはAndroid固有の挙動に使う。共有処理はFakeやMokkeryで検証する。
-- フェーズ1で用意したmacOS CIでiOSのビルドとシミュレーターテストを再確認する。実機検証用の署名と画像アップロード用の設定を用意する。
+- 手元のMacでiOSのビルドとシミュレーターテストを再確認する。実機検証用の署名と画像アップロード用の設定を用意する。
 - 実機で長いスレッドのスクロール、連続画像表示、メモリ使用量、バックグラウンドからの復帰を確認する。
 - iOS実機で閲覧、投稿、保存、復元を検証する。
 

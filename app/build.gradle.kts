@@ -111,6 +111,7 @@ android {
         // AboutLibraries の生成JSONを raw resource として取り込む
         getByName("main").res.directories.add(aboutLibrariesResDir.get().asFile.absolutePath)
         getByName("test").assets.directories.add("$projectDir/schemas")
+        getByName("test").kotlin.directories.add(rootProject.file("shared/src/testFixtures/kotlin").path)
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
 }

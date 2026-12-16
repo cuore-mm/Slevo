@@ -15,9 +15,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.http.isSuccess
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -57,6 +54,11 @@ private sealed interface Page {
     data class Reader(val from: Threads? = null) : Page
 }
 
+/** 検証画面で選択可能な板と、そのカテゴリ名。 */
+private data class Board(val category: String, val name: String, val url: String)
+
+private val boardUrl = Regex("https://[a-z0-9-]+\\.5ch\\.io/[a-zA-Z0-9_-]+/")
+
 /** 現在の画面と直近の読み込み結果。 */
 private data class ReaderUiState(
     val url: String,
@@ -74,6 +76,7 @@ private class ReaderViewModel(initialUrl: String) : ViewModel() {
     private val client = HttpClient(Darwin) {
         install(HttpTimeout) { requestTimeoutMillis = 20_000 }
     }
+    private val catalog = BoardCatalog(client, ByteArray::decodeDat)
     var state by mutableStateOf(ReaderUiState(initialUrl))
         private set
 
@@ -113,18 +116,15 @@ private class ReaderViewModel(initialUrl: String) : ViewModel() {
         }
     }
 
-    /** 板メニューとsubject.txtをShift_JISとして読み込む。 */
-    private suspend fun fetchText(url: String): String {
-        val response = client.get(url)
-        check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
-        return response.bodyAsBytes().decodeDat()
-    }
-
     /** 板メニューを開き、直接入力のURLと表示中のレスを保持する。 */
     fun boards() = request {
         val entries = withContext(Dispatchers.Default) {
-            parseBoards(fetchText("https://menu.5ch.io/bbsmenu.html"))
+            catalog.menu("https://menu.5ch.io/bbsmenu.html").flatMap { category ->
+                category.boards.filter { it.name.isNotEmpty() && boardUrl.matches(it.url) }
+                    .map { Board(category.name, it.name, it.url) }
+            }.distinctBy { it.url }
         }
+        require(entries.isNotEmpty()) { "板が見つかりません" }
         state.copy(page = Page.Boards(entries), loading = false)
     }
 
@@ -136,8 +136,11 @@ private class ReaderViewModel(initialUrl: String) : ViewModel() {
     /** 選択した板のスレッドをサーバーの掲載順に開く。 */
     fun threads(menu: Page.Boards, board: Board) = request {
         val entries = withContext(Dispatchers.Default) {
-            board.parseSubjects(fetchText("${board.url}subject.txt"))
+            val response = catalog.subjects("${board.url}subject.txt")
+            check(response is SubjectResponse.Loaded) { "取得済みのスレッド一覧がありません" }
+            response.subjects.distinctBy { it.key }
         }
+        require(entries.isNotEmpty()) { "スレッドが見つかりません" }
         state.copy(page = Page.Threads(menu, board, entries), loading = false)
     }
 
@@ -233,9 +236,9 @@ fun readerController(initialUrl: String) = ComposeUIViewController {
                 // --- スレッド一覧 ---
                 if (page is Page.Threads) {
                     LazyColumn(state = threadScroll) {
-                        items(page.entries, key = { it.datUrl }) { subject ->
+                        items(page.entries, key = { it.key }) { subject ->
                             TextButton(
-                                onClick = { reader.load(subject.datUrl, Page.Reader(page)) },
+                                onClick = { reader.load(subject.datUrl(page.board.url), Page.Reader(page)) },
                                 enabled = !state.loading,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

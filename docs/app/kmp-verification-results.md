@@ -34,12 +34,13 @@ Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実�
 | Coil 3.3.0、Skia、Zoomable 2.9.0 | 静止画はCoilとKtorを使う。Telephotoの `zoomable-image-coil3` 0.18.0と0.19.0にはiOS向け配布がない。本番の第一候補は[ZoomImage](https://github.com/panpf/zoomimage)で、検証済みのZoomableと比較する。iOSのGIFは全フレーム保持から少数フレームを保持する方式に変更する |
 | DI・ナビゲーション | Metroを第一候補とする。ナビゲーションは既存のNavigation 2を基準にNavigation 3と比較する。どちらも採用判断に必要な検証は未実施 |
 
-## 次に進める作業
+## フェーズ1の結果
 
-1. Android版のDAT解析、投稿、Cookie、保存データの入出力例を匿名化してテストに残す。実データの比較を繰り返せるようにする。
-2. `:shared` のAndroidターゲットと `:app` からの接続を整える。現状の `jvm()` は共通コードのテスト用で、Android版はまだ共有実装を使用していない。
-3. 証明書エラーを優先し、ライブラリの比較とiOS実機の確認は共通基盤の整備と並行して進める。
-4. 板一覧・スレ一覧から、既存Android版の処理と画面を一緒に移す。通信と永続化は対象機能の互換性を確認してから切り替える。詳細は[移行計画](kmp-migration-plan.md)を参照。
+- `:shared` のAndroidターゲットを `:app` に接続し、Xcode本体を選択しなくてもAndroidのビルドと単体テストが通ることを確認した。iOSは手元のXcodeでビルドし、シミュレーターで起動できる。
+- [共通の合成データ](../../shared/src/testFixtures/kotlin/slevo/BoardBrowsingFixture.kt)を使い、HTML・JSONの板メニューと `subject.txt` の結果をAndroid版の期待値と照合した。共有コードのHTTP 304と、iOSでのShift_JIS応答の変換もテストした。
+- iOS検証アプリは共有の取得・解析処理を使う。Android版の本番処理は機能移植時に切り替える。Ktor 3.3.1のOkHttpエンジンはOkHttp 5.1.0を要求するため、既存の4.12.0を使うAndroid版への導入は依存関係を検証してから行う。
+
+次は板一覧とスレ一覧を、既存Android版の処理と画面を基準に移す。DAT、投稿、Cookie、保存データの比較データは各機能の切り替え前に追加する。証明書エラーの調査やライブラリの比較は[移行計画](kmp-migration-plan.md)に従って並行する。
 
 ## 再検証の入口
 

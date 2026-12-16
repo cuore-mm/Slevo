@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     id("com.google.devtools.ksp")
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -27,6 +28,7 @@ kotlin {
             implementation("com.fleeksoft.ksoup:ksoup:0.2.5")
             implementation("org.jetbrains.compose.runtime:runtime:1.9.3")
             implementation("io.ktor:ktor-client-core:3.3.1")
+            implementation(libs.kotlinx.serialization.json)
         }
         iosMain.dependencies {
             implementation(libs.coil3.coil.compose)
@@ -41,6 +43,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation("io.ktor:ktor-client-mock:3.3.1")
         }
+        commonTest { kotlin.srcDir("src/testFixtures/kotlin") }
     }
 }
 

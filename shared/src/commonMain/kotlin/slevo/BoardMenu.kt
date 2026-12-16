@@ -1,47 +1,73 @@
 package slevo
 
 import com.fleeksoft.ksoup.Ksoup
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
-/** カテゴリと板名、subject.txtとDATに共通のベースURL。 */
-internal data class Board(val category: String, val name: String, val url: String)
+/** メニューに掲載された板名とURL。 */
+@Serializable
+data class MenuBoard(@SerialName("board_name") val name: String, val url: String)
 
-/** スレ一覧の表示情報と取得先。 */
-internal data class Subject(val title: String, val count: Int, val datUrl: String)
+/** 空のカテゴリも含め、メニューの掲載順で板を保持する。 */
+@Serializable
+data class MenuCategory(
+    @SerialName("category_name") val name: String,
+    @SerialName("category_content") val boards: List<MenuBoard>,
+)
 
-private val boardUrl = Regex("https://[a-z0-9-]+\\.5ch\\.io/[a-zA-Z0-9_-]+/")
-private val subjectLine = Regex("""([0-9]+\.dat)<>(.+?)\s*\(([0-9]+)\)\s*""")
+/** JSON形式の板メニューの最上位オブジェクト。 */
+@Serializable
+private data class MenuResponse(@SerialName("menu_list") val categories: List<MenuCategory>)
 
-/** 案内リンクを除き、見出し以降の5chの板をメニューの順序で返す。 */
-internal fun parseBoards(html: String): List<Board> {
-    val document = Ksoup.parse(html)
+/** スレ一覧の表示情報。スレッドキーはURLの生成に使う。 */
+data class Subject(val key: String, val title: String, val count: Int) {
+    fun datUrl(boardUrl: String): String = "${boardUrl}dat/$key.dat"
+}
+
+private val menuJson = Json { ignoreUnknownKeys = true }
+private val subjectLine = Regex("""([0-9]+)\.dat<>(.+?)\s+\(([0-9]+)\)""")
+private val titleWhitespace = Regex("[ \\t\\r\\n]+")
+
+/** Android版と同じく、先頭文字でHTMLとJSONのメニューを判定する。 */
+fun parseBoardMenu(text: String): List<MenuCategory>? {
+    // HTML以外はJSONとして読み取る。
+    if (!text.trimStart().startsWith("<")) {
+        return menuJson.decodeFromString<MenuResponse>(text).categories
+    }
+    val document = Ksoup.parse(text)
     val container = document.selectFirst("font") ?: document.body()
-    var category = ""
-    val boards = buildList {
+    var current: MutableList<MenuBoard>? = null
+    val categories = buildList {
         for (element in container.children()) {
             when (element.tagName()) {
-                "b" -> category = element.text().trim()
-                "a" -> {
-                    val url = element.attr("href")
+                "b" -> {
                     val name = element.text().trim()
-                    if (category.isNotEmpty() && name.isNotEmpty() && boardUrl.matches(url)) {
-                        add(Board(category, name, url))
+                    current = null
+                    // 空の見出しは前のカテゴリを閉じるが、新しいカテゴリにはしない。
+                    if (name.isNotEmpty()) {
+                        val boards = mutableListOf<MenuBoard>()
+                        add(MenuCategory(name, boards))
+                        current = boards
                     }
                 }
+                "a" -> current?.add(
+                    MenuBoard(
+                        element.text().trim(),
+                        element.absUrl("href").ifEmpty { element.attr("href") },
+                    )
+                )
             }
         }
     }
-    require(boards.isNotEmpty()) { "板が見つかりません" }
-    return boards.distinctBy { it.url }
+    return categories.ifEmpty { null }
 }
 
-/** 行末の括弧だけをレス数として扱い、DATファイル名から取得先を組み立てる。 */
-internal fun Board.parseSubjects(text: String): List<Subject> {
-    val subjects = text.lineSequence().mapNotNull { line ->
-        // 不正なファイル名や件数を含む行は一覧から除外する。
-        val match = subjectLine.matchEntire(line) ?: return@mapNotNull null
-        val (file, title, count) = match.destructured
-        Subject(title.plainText(), count.toIntOrNull() ?: return@mapNotNull null, "${url}dat/$file")
-    }.distinctBy { it.datUrl }.toList()
-    require(subjects.isNotEmpty()) { "スレッドが見つかりません" }
-    return subjects
-}
+/** 行末の括弧をレス数として読み、重複するキーも掲載順に保持する。 */
+fun parseSubjects(text: String): List<Subject> = text.lineSequence().mapNotNull { line ->
+    // Android版と同じく、所定の形式に合わない行だけを除外する。
+    val match = subjectLine.matchEntire(line.trim()) ?: return@mapNotNull null
+    val (key, title, count) = match.destructured
+    val titleText = Ksoup.parseBodyFragment(title).body().wholeText().replace(titleWhitespace, " ").trim()
+    Subject(key, titleText, count.toIntOrNull() ?: 0)
+}.toList()
