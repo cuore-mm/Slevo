@@ -5,8 +5,9 @@ Android版を継続してリリースしながら、Kotlin Multiplatform（KMP�
 
 ## 現在地
 
-[検証結果と残課題](kmp-verification-results.md)を参照。フェーズ2では板・スレ一覧の描画と入力の解析を両OSで共通化した。Androidの保存処理と画面遷移は、既存ユーザーのデータとタブの挙動を保つためアプリ側に残している。
-本番の仕様と実装の基準は既存のAndroid版とする。検証アプリで動いた技術とテストを活用し、各機能は互換性を確認してから共有実装に切り替える。
+[検証結果と残課題](kmp-verification-results.md)を参照。
+フェーズ2は最初に板グリッドとスレッド行だけを共有し、iOS検証版がヘッダー、検索、並べ替え、画面遷移を独自に持った。Android版とUIがずれたため、[フェーズ2の改訂計画](kmp-phase2-implementation-plan.md)で4画面を画面単位に共有する形へ作り直す。
+再実装を終えるまで、フェーズ2は完了として扱わない。本番の仕様と実装の基準は既存のAndroid版とする。検証アプリで動いた技術とテストを活用し、各機能は互換性を確認してから共有実装に切り替える。
 
 ## 検証用アプリの配置
 
@@ -73,13 +74,15 @@ Kotlin、CMP、KSP、AGP、Xcodeの組み合わせをローカルで確認する
 
 完了条件：既存Android版とiOS検証版がビルドでき、最初に移す板・スレ一覧に必要な共有コードと比較テストが両ターゲットで通る。
 
-## フェーズ2：板一覧・スレ一覧を機能単位で移す
+## フェーズ2：板ブラウジング画面を画面単位で移す
 
-1. HTML・JSONの板メニューと `subject.txt` の構文解析を共有する。Androidの通信、RoomのRepository、ViewModelとUiStateは接続先として維持し、保存処理の移行はフェーズ3で扱う。
-2. `composeApp/` の一覧、配色と[Compose Multiplatform Resources](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-multiplatform-resources.html)を両OSの画面から使う。AndroidのNavigation 2とタブ、iOSの戻る操作を維持する。
-3. 同じ板メニューと `subject.txt` を使い、カテゴリ、掲載順、タイトル、件数、URLをAndroid版と比較する。
+[フェーズ2の改訂計画](kmp-phase2-implementation-plan.md)に従い、部品だけの共有から画面全体の共有へ改める。
 
-完了条件：AndroidとiOSで同じ正式な板一覧・スレ一覧を使い、板を選んでスレ一覧を表示し、板一覧に戻れる。
+1. サービス一覧、カテゴリ一覧、板一覧、スレ一覧の4画面を `composeApp/commonMain` の画面全体のComposableとして共有する。ヘッダー、ツールバー、検索バー、並べ替えシート、一覧、空・エラー・読み込み中も画面に含める。
+2. 画面のUiStateと状態遷移を共通化する。データ取得、画面遷移、既存のタブ・ジェスチャー・スクロールバーはOS側に残す。
+3. Androidは既存のHilt、Room、Navigation 2、NG・既読処理を共有画面へ接続する。iOSは固定の `5ch.io` から実際の板メニューと `subject.txt` を取得し、メモリ上の画面履歴で共有画面を使う。
+
+完了条件：AndroidとiOSが同じ画面Composableを使い、サービス一覧からスレ一覧まで開いて戻る操作ができ、検索・並べ替え・更新・エラー表示が同じように動く。Androidの既存閲覧機能に回帰がない。
 
 ## フェーズ3：既存データを保って永続化を移す
 
