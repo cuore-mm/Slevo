@@ -16,7 +16,6 @@ kotlin {
     iosSimulatorArm64()
 
     sourceSets.androidMain.dependencies {
-        // プレビュー描画用のツーリング（Android ターゲットのみ）
         implementation(compose.uiTooling)
     }
 
