@@ -1,5 +1,6 @@
 package com.websarva.wings.android.slevo.data.model
 
+/** 掲示板のスレッド作成日時を日本時間で保持する。 */
 data class ThreadDate(
     val year: Int,
     val month: Int,

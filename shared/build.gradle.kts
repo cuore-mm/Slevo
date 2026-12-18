@@ -30,6 +30,7 @@ kotlin {
             implementation("org.jetbrains.compose.runtime:runtime:1.9.3")
             implementation("io.ktor:ktor-client-core:3.3.1")
             implementation(libs.kotlinx.serialization.json)
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
         }
         iosMain.dependencies {
             implementation(project(":composeApp"))

@@ -1,10 +1,10 @@
 package com.websarva.wings.android.slevo.ui.board.viewmodel
 
 import com.websarva.wings.android.slevo.data.datasource.local.dao.history.ThreadHistoryDao
-import com.websarva.wings.android.slevo.data.model.THREAD_KEY_THRESHOLD
 import com.websarva.wings.android.slevo.data.model.ThreadInfo
 import com.websarva.wings.android.slevo.data.util.ThreadNewResCalculator
 import com.websarva.wings.android.slevo.ui.board.state.ThreadSortKey
+import com.websarva.wings.android.slevo.ui.board.state.sortBoardThreads
 import com.websarva.wings.android.slevo.ui.util.toHiragana
 import javax.inject.Inject
 
@@ -40,15 +40,15 @@ class BoardThreadListTransformUseCase @Inject constructor() {
         }
 
         // --- Sort ---
-        val (normalThreads, largeKeyThreads) = filteredList.partition { thread ->
-            thread.key.toLongOrNull()?.let { it < THREAD_KEY_THRESHOLD } ?: true
-        }
-        val sortedList = applySort(
-            list = normalThreads,
+        val sortedList = sortBoardThreads(
+            threads = filteredList,
             sortKey = sortKey,
             ascending = ascending,
             searchQuery = searchQuery,
-        ) + largeKeyThreads
+            key = ThreadInfo::key,
+            resCount = ThreadInfo::resCount,
+            momentum = ThreadInfo::momentum,
+        )
 
         // --- New thread ordering ---
         val (newThreads, existingThreads) = sortedList.partition { it.isNew }
@@ -76,25 +76,4 @@ class BoardThreadListTransformUseCase @Inject constructor() {
         }
     }
 
-    /**
-     * 指定ソート条件でスレッド一覧を並び替える。
-     */
-    private fun applySort(
-        list: List<ThreadInfo>,
-        sortKey: ThreadSortKey,
-        ascending: Boolean,
-        searchQuery: String,
-    ): List<ThreadInfo> {
-        if (sortKey == ThreadSortKey.DEFAULT && searchQuery.isBlank()) {
-            // デフォルト表示かつ検索なしの場合は並び替えを省略する。
-            return list
-        }
-        val sortedList = when (sortKey) {
-            ThreadSortKey.DEFAULT -> list
-            ThreadSortKey.MOMENTUM -> list.sortedBy { it.momentum }
-            ThreadSortKey.RES_COUNT -> list.sortedBy { it.resCount }
-            ThreadSortKey.DATE_CREATED -> list.sortedBy { it.key.toLongOrNull() ?: 0L }
-        }
-        return if (ascending) sortedList else sortedList.reversed()
-    }
 }

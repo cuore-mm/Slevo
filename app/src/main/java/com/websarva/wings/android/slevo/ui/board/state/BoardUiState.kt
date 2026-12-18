@@ -65,13 +65,3 @@ data class BoardUiState(
     val searchQuery: String
         get() = searchInputValue.text
 }
-
-/**
- * 板画面のスレッド並び替え基準。
- */
-enum class ThreadSortKey(val displayName: String) {
-    DEFAULT("デフォルト"), // サーバーから返ってきた順
-    MOMENTUM("勢い"),
-    RES_COUNT("レス数"),
-    DATE_CREATED("作成日時") // スレッドキー順
-}

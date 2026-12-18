@@ -6,9 +6,10 @@ Apple SiliconのMacで、XcodeとiOS 17.2以降のシミュレーター、JDK 17
 1. リポジトリのルートで `open iosApp/Slevo.xcodeproj` を実行する。
 2. Xcodeの実行先にiPhoneシミュレーターを選び、`⌘R` で起動する。ビルド時にGradleが `:shared` をコンパイルする。
 3. 「Slevo 動作確認」の2レスが表示されることを確認する。
-4. 「板一覧」を開き、板名やカテゴリで検索する。板、スレッドの順に選ぶとレスを表示する。「戻る」で直前の一覧に戻る。
+4. 「板一覧」から「5ch.io」、カテゴリ、板の順に選ぶ。実際の板メニューと `subject.txt` を取得し、スレタイ、作成日時、勢い、レス数を表示する。
+   スレッドを選ぶとレスを表示する。「戻る」で直前の一覧に戻る。
    DATを直接開く場合は「DAT・画像のURL」にShift_JISのDATファイルのURLを入力し、「DATを取得」を押す。スレッドの閲覧用HTMLは対象外。
-5. 「更新」を押す。前回末尾の改行を含む範囲を取得し、変更がなければ「変更なし」と表示する。
+5. スレ一覧の「更新」は `subject.txt` を再取得する。レス一覧の「更新」は前回末尾の改行を含む範囲を取得し、変更がなければ「変更なし」と表示する。
 6. サンプルに戻すには、入力欄を空にして「サンプルを表示」を押す。
 
 キャッシュは表示中のURLの1件だけで、入力を変更すると破棄する。
@@ -20,6 +21,13 @@ HTMLの変換は改行、タグとBEアイコンURLの除去、基本的な文�
 
 ```sh
 mise exec -- ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test
+```
+
+実サーバーへの接続を確認するには、最新のDebug版をシミュレーターにインストールし、次を実行する。
+アプリが「5ch.io → ニュース → ニュース速報+」を順に開き、実データを確認して板一覧に戻る。成功するとコンソールに `SLEVO_LIVE_BROWSING_OK` が出る。
+
+```sh
+xcrun simctl launch --console-pty --terminate-running-process booted com.websarva.slevo.poc -verifyBoardBrowsing YES
 ```
 
 ## 画像表示とズームの検証

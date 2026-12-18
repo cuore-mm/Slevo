@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,6 +36,7 @@ import com.websarva.wings.android.slevo.data.model.GestureSettings
 import com.websarva.wings.android.slevo.data.model.ThreadDate
 import com.websarva.wings.android.slevo.data.model.THREAD_KEY_THRESHOLD
 import com.websarva.wings.android.slevo.data.model.ThreadInfo
+import com.websarva.wings.android.slevo.data.util.ThreadInfoDerivedCalculator
 import com.websarva.wings.android.slevo.ui.common.GestureHintOverlay
 import com.websarva.wings.android.slevo.ui.common.SlevoLazyColumnScrollbar
 import com.websarva.wings.android.slevo.ui.common.interaction.ObserveGestureHintInvalidResetEffect
@@ -44,11 +44,11 @@ import com.websarva.wings.android.slevo.ui.common.interaction.executeGestureScro
 import com.websarva.wings.android.slevo.ui.util.GestureHint
 import com.websarva.wings.android.slevo.ui.util.detectDirectionalGesture
 import com.websarva.wings.android.slevo.ui.thread.item.rememberHighlightedText
-import java.text.DecimalFormat
-import java.util.Calendar
+import java.text.DecimalFormatSymbols
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 import slevo.composeapp.ThreadRow
+import slevo.composeapp.ThreadRowMetadata
 import slevo.composeapp.ThreadRows
 
 /**
@@ -187,19 +187,16 @@ fun ThreadCard(
     momentumStd: Double,
 ) {
     // --- Momentum highlight ---
-    val momentumFormatter = remember { DecimalFormat("0.0") }
-    val showInfo = threadInfo.key.toLongOrNull()?.let { it < THREAD_KEY_THRESHOLD } ?: true
-    val intensity = if (momentumStd > 0 && showInfo) {
-        ((threadInfo.momentum - momentumMean) / momentumStd).toFloat()
+    val decimalSeparator = remember { DecimalFormatSymbols.getInstance().decimalSeparator }
+    val metadata = if (ThreadInfoDerivedCalculator.showsMetadata(threadInfo.key)) {
+        ThreadRowMetadata(
+            date = ThreadInfoDerivedCalculator.formatDate(threadInfo.date),
+            momentum = ThreadInfoDerivedCalculator.formatMomentum(threadInfo.momentum, decimalSeparator),
+            intensity = if (momentumStd > 0) ((threadInfo.momentum - momentumMean) / momentumStd).toFloat() else 0f,
+        )
     } else {
-        0f
+        null
     }
-    val colorFraction = intensity.coerceAtLeast(0f).coerceAtMost(3f) / 3f
-    val momentumColor = lerp(
-        MaterialTheme.colorScheme.onSurface,
-        MaterialTheme.colorScheme.error,
-        colorFraction
-    )
 
     // --- Title ---
     val baseTitle = remember(threadInfo.title) { AnnotatedString(threadInfo.title) }
@@ -216,46 +213,20 @@ fun ThreadCard(
         onSelect = { onClick(threadInfo) },
         onLongPress = { onLongClick(threadInfo) },
         visited = threadInfo.isVisited,
+        metadata = metadata,
         leading = {
-            if (showInfo) {
-                if (threadInfo.isNew && !threadInfo.isVisited) {
-                    Text(
-                        text = stringResource(R.string.new_label),
-                        modifier = Modifier
-                            .alignByBaseline()
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(MaterialTheme.colorScheme.secondary)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondary,
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                val dateText = threadInfo.date.run {
-                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-                    val datePart = if (year == currentYear) {
-                        "$month/$day"
-                    } else {
-                        "$year/$month/$day"
-                    }
-                    "$datePart $hour:%02d".format(minute)
-                }
+            if (metadata != null && threadInfo.isNew && !threadInfo.isVisited) {
                 Text(
-                    text = dateText,
-                    modifier = Modifier.alignByBaseline(),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-        },
-        beforeCount = {
-            if (showInfo) {
-                Text(
-                    text = momentumFormatter.format(threadInfo.momentum),
-                    modifier = Modifier.alignByBaseline(),
+                    text = stringResource(R.string.new_label),
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.secondary)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = momentumColor,
+                    color = MaterialTheme.colorScheme.onSecondary,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(4.dp))
             }
         },
         afterCount = {

@@ -1,11 +1,15 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.websarva.wings.android.slevo.data.util
 
 import com.websarva.wings.android.slevo.data.model.THREAD_KEY_THRESHOLD
 import com.websarva.wings.android.slevo.data.model.ThreadDate
-import java.util.Calendar
-import java.util.Date
-import java.util.TimeZone
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.max
+import kotlin.math.round
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * スレッドキーから導出できる表示用派生情報（作成日時・勢い）を計算するユーティリティ。
@@ -14,6 +18,31 @@ import kotlin.math.max
  * レス数から勢いを導出する。無効な key では安全にデフォルト値を返す。
  */
 object ThreadInfoDerivedCalculator {
+    private val tokyo = TimeZone.of("Asia/Tokyo")
+    private val weekdays = listOf("月", "火", "水", "木", "金", "土", "日")
+
+    /** 勢い計算の基準に使う現在のUNIX秒を取得する。 */
+    fun currentEpochSeconds(): Long = Clock.System.now().epochSeconds
+
+    /** 日付表示で年を省略するか判定するため、端末の現在年を取得する。 */
+    fun currentDisplayYear(): Int = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+
+    /** 大きな特殊キーでは日時・勢いを表示しない。 */
+    fun showsMetadata(threadKey: String): Boolean =
+        threadKey.toLongOrNull()?.let { it < THREAD_KEY_THRESHOLD } ?: true
+
+    /** 今年の日時では年を省略し、分を2桁で表示する。 */
+    fun formatDate(date: ThreadDate, currentYear: Int = currentDisplayYear()): String {
+        val day = "${date.month}/${date.day}"
+        val prefix = if (date.year == currentYear) day else "${date.year}/$day"
+        return "$prefix ${date.hour}:${date.minute.toString().padStart(2, '0')}"
+    }
+
+    /** 勢いは小数第1位まで表示し、中間値は偶数側へ丸める。 */
+    fun formatMomentum(momentum: Double, decimalSeparator: Char = '.'): String {
+        val tenths = round(momentum * 10).toLong()
+        return "${tenths / 10}$decimalSeparator${tenths % 10}"
+    }
 
     /**
      * thread key が有効な epoch thread key か判定する。
@@ -43,7 +72,7 @@ object ThreadInfoDerivedCalculator {
     fun calculateMomentum(
         threadKey: String,
         resCount: Int,
-        nowSeconds: Long = System.currentTimeMillis() / 1000,
+        nowSeconds: Long = currentEpochSeconds(),
     ): Double {
         val keyLong = threadKey.toLongOrNull() ?: return 0.0
         if (keyLong !in 1 until THREAD_KEY_THRESHOLD || resCount <= 0) {
@@ -62,7 +91,7 @@ object ThreadInfoDerivedCalculator {
     fun calculate(
         threadKey: String,
         resCount: Int,
-        nowSeconds: Long = System.currentTimeMillis() / 1000,
+        nowSeconds: Long = currentEpochSeconds(),
     ): ThreadDerivedInfo {
         return ThreadDerivedInfo(
             date = calculateDate(threadKey),
@@ -73,25 +102,16 @@ object ThreadInfoDerivedCalculator {
     private fun defaultDate(): ThreadDate =
         ThreadDate(0, 0, 0, 0, 0, "")
 
+    /** UNIX秒を日本時間に変換し、既存の曜日表記を保持する。 */
     private fun calculateDateFromEpoch(epochSeconds: Long): ThreadDate {
-        val date = Date(epochSeconds * 1000L)
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tokyo")).apply { time = date }
-        val dayOfWeek = when (cal.get(Calendar.DAY_OF_WEEK)) {
-            Calendar.MONDAY -> "月"
-            Calendar.TUESDAY -> "火"
-            Calendar.WEDNESDAY -> "水"
-            Calendar.THURSDAY -> "木"
-            Calendar.FRIDAY -> "金"
-            Calendar.SATURDAY -> "土"
-            else -> "日"
-        }
+        val date = Instant.fromEpochSeconds(epochSeconds).toLocalDateTime(tokyo)
         return ThreadDate(
-            year = cal.get(Calendar.YEAR),
-            month = cal.get(Calendar.MONTH) + 1,
-            day = cal.get(Calendar.DAY_OF_MONTH),
-            hour = cal.get(Calendar.HOUR_OF_DAY),
-            minute = cal.get(Calendar.MINUTE),
-            dayOfWeek = dayOfWeek,
+            year = date.year,
+            month = date.month.ordinal + 1,
+            day = date.day,
+            hour = date.hour,
+            minute = date.minute,
+            dayOfWeek = weekdays[date.dayOfWeek.ordinal],
         )
     }
 }

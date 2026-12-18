@@ -1,20 +1,15 @@
 package slevo.composeapp
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
@@ -24,8 +19,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -84,75 +77,8 @@ private fun BoardCell(name: String?, enabled: Boolean, onSelect: () -> Unit, mod
     }
 }
 
-/** 選択済みの並び順とスクロール位置でスレッドを表示する。 */
-@Composable
-fun <T> ThreadRows(
-    threads: List<T>,
-    key: (T) -> String,
-    state: LazyListState,
-    modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(),
-    content: @Composable (T) -> Unit,
-) {
-    LazyColumn(modifier, state = state, contentPadding = padding) {
-        if (threads.isNotEmpty()) item { HorizontalDivider() }
-        items(threads, key = key) { thread ->
-            content(thread)
-            HorizontalDivider()
-        }
-    }
-}
-
-/** スレタイとレス数を表示する。呼び出し元は既読・日時・勢いなどを追加できる。 */
-@Composable
-fun ThreadRow(
-    title: AnnotatedString,
-    resCount: Int,
-    onSelect: () -> Unit,
-    onLongPress: (() -> Unit)? = null,
-    visited: Boolean = false,
-    enabled: Boolean = true,
-    leading: @Composable RowScope.() -> Unit = {},
-    beforeCount: @Composable RowScope.() -> Unit = {},
-    afterCount: @Composable RowScope.() -> Unit = {},
-) {
-    Column(
-        Modifier.fillMaxWidth().combinedClickable(
-            enabled = enabled,
-            onClick = onSelect,
-            onLongClick = onLongPress,
-        ).padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Text(title, color = if (visited) colors.primary else colors.onSurface)
-        Spacer(Modifier.padding(4.dp))
-        Row {
-            leading()
-            Spacer(Modifier.weight(1f))
-            beforeCount()
-            Text(
-                resCount.toString().padStart(4),
-                Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
-            )
-            afterCount()
-        }
-    }
-}
-
 @Preview
 @Composable
 private fun BoardGridPreview() {
     MaterialTheme { BoardGrid(listOf("ニュース", "雑談", "地域"), { it }, {}) }
-}
-
-@Preview
-@Composable
-private fun ThreadRowsPreview() {
-    MaterialTheme {
-        ThreadRows(listOf("テストスレッド"), { it }, rememberLazyListState()) {
-            ThreadRow(AnnotatedString(it), 23, {})
-        }
-    }
 }
