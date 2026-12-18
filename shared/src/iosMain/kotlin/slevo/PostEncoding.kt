@@ -13,7 +13,7 @@ import platform.Foundation.getBytes
 import platform.Foundation.rangeOfComposedCharacterSequenceAtIndex
 
 /** AndroidのPostReplacerと同様、変換できない書記素は全コードポイントを数値文字参照にする。 */
-internal fun encodePostValue(value: String): ByteArray {
+fun encodePostValue(value: String): ByteArray {
     val text = NSString.create(string = value)
     val safe = buildString {
         var start = 0

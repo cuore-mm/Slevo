@@ -47,7 +47,7 @@
 			name = "Build Kotlin framework";
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"\nif command -v mise >/dev/null; then set -- mise exec --; else set --; fi\n\"$@\" ./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+			shellScript = "set -eu\ncd \"$SRCROOT/..\"\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"\nif command -v mise >/dev/null; then set -- mise exec --; else set --; fi\n\"$@\" ./gradlew :verifyApp:embedAndSignAppleFrameworkForXcode\n";
 		};
 		AA0000000000000000000008 = {
 			isa = PBXSourcesBuildPhase;

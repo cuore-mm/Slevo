@@ -8,16 +8,16 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpStatusCode
 
 /** DATの行番号と一覧表示に使う投稿情報。 */
-internal data class Reply(val number: Int, val name: String, val dateAndId: String, val body: String)
+data class Reply(val number: Int, val name: String, val dateAndId: String, val body: String)
 
 /** DATの先頭行にあるタイトルと投稿順のレス。 */
-internal data class DatThread(val title: String, val replies: List<Reply>)
+data class DatThread(val title: String, val replies: List<Reply>)
 
 /** 同じURLの次回更新に使う変換前のDATと最終更新日時。 */
-internal class DatSnapshot(val url: String, val bytes: ByteArray, val modified: String?)
+class DatSnapshot(val url: String, val bytes: ByteArray, val modified: String?)
 
 /** 前回末尾の改行を含めて取得し、境界が変わっていれば一度だけ全文を取り直す。 */
-internal suspend fun HttpClient.fetchDat(url: String, previous: DatSnapshot?): DatSnapshot {
+suspend fun HttpClient.fetchDat(url: String, previous: DatSnapshot?): DatSnapshot {
     val cached = previous?.takeIf { it.url == url && it.bytes.lastOrNull() == '\n'.code.toByte() }
     val response = get(url) {
         header("Accept-Encoding", "identity")
@@ -56,7 +56,7 @@ private suspend fun HttpResponse.merge(cached: DatSnapshot): DatSnapshot? {
 }
 
 /** 欠損行は読み飛ばし、参照番号には元の行番号を使う。 */
-internal fun parseDat(text: String): DatThread {
+fun parseDat(text: String): DatThread {
     var title = ""
     val replies = text.lineSequence().mapIndexedNotNull { index, line ->
         val fields = line.split("<>", limit = 5)

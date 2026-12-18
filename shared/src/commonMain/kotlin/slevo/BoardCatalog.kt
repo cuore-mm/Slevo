@@ -11,10 +11,10 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 
 /** スレ一覧の条件付き取得に使うサーバーの更新情報。 */
-internal data class SubjectValidators(val etag: String? = null, val lastModified: String? = null)
+data class SubjectValidators(val etag: String? = null, val lastModified: String? = null)
 
 /** 304では一覧を置き換えず、取得した更新情報だけを返す。 */
-internal sealed interface SubjectResponse {
+sealed interface SubjectResponse {
     val validators: SubjectValidators
 
     /** 200で取得したスレ一覧。空の一覧も有効な応答。 */
@@ -25,7 +25,7 @@ internal sealed interface SubjectResponse {
 }
 
 /** 呼び出し元が所有するHTTPクライアントとOSのShift_JIS変換を使う。 */
-internal class BoardCatalog(
+class BoardCatalog(
     private val client: HttpClient,
     private val decodeShiftJis: (ByteArray) -> String,
 ) {

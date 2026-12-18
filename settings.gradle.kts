@@ -27,3 +27,4 @@ rootProject.name = "Slevo"
 include(":app")
 include(":shared")
 include(":composeApp")
+include(":verifyApp")
