@@ -3,4 +3,9 @@
     <string name="back">戻る</string>
     <string name="retry">再試行</string>
     <string name="category_empty">カテゴリがありません</string>
+    <string name="board_list">板一覧</string>
+    <string name="board_empty">板がありません</string>
+    <string name="service_empty">登録されている掲示板がありません</string>
+    <string name="add_board">板を追加</string>
+    <string name="selected_count_label">件選択</string>
 </resources>

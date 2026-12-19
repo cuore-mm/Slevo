@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
@@ -57,6 +59,7 @@ fun CategoryListScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     Scaffold(
         modifier = modifier,
@@ -122,6 +125,7 @@ fun CategoryListScreen(
                 else -> CategoryGrid(
                     categories = state.categories,
                     onCategoryClick = onCategoryClick,
+                    listState = listState,
                 )
             }
         }
@@ -133,10 +137,12 @@ fun CategoryListScreen(
 private fun CategoryGrid(
     categories: List<CategoryListItem>,
     onCategoryClick: (CategoryListItem) -> Unit,
+    listState: LazyListState,
 ) {
     val rows = categories.chunked(2)
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("category-list"),
+        state = listState,
         contentPadding = PaddingValues(8.dp),
     ) {
         items(rows, key = { row -> row.first().key }) { row ->

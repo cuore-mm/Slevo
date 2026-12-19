@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.websarva.wings.android.slevo.data.repository.BbsServiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.websarva.wings.android.slevo.core.log.AppLogger
+import slevo.service.ServiceListItem
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,6 +32,8 @@ class ServiceListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ServiceListUiState())
     val uiState: StateFlow<ServiceListUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadServiceInfo()
     }
@@ -38,7 +42,8 @@ class ServiceListViewModel @Inject constructor(
      * サービス一覧と板数を取得し、UI用にマッピング
      */
     fun loadServiceInfo() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             repository.getAllServicesWithCount()
                 .map { list ->
                     list.map { swc ->
@@ -146,4 +151,11 @@ data class ServiceInfo(
     val name: String,
     val menuUrl: String? = null,
     val boardCount: Int
+)
+
+/** 既存のサービス表示情報を、共有のサービス一覧画面で使う項目へ変換する。 */
+internal fun ServiceInfo.toServiceListItem() = ServiceListItem(
+    key = serviceId.toString(),
+    name = name,
+    boardCount = boardCount,
 )
