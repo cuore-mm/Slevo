@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +42,7 @@ import slevo.composeapp.generated.resources.Res
 import slevo.composeapp.generated.resources.back
 import slevo.composeapp.generated.resources.category_empty
 import slevo.composeapp.generated.resources.retry
+import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
 
 /**
@@ -75,7 +75,7 @@ fun CategoryListScreen(
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(ArrowBackIosCentered, contentDescription = stringResource(Res.string.back))
                         }
                     }
                 },
