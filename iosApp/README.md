@@ -1,12 +1,26 @@
-# SlevoのiOS検証アプリ
+# SlevoのiOSアプリ
 
 Apple SiliconのMacで、XcodeとiOS 17.2以降のシミュレーター、JDK 17を使う。
 初回はKotlin/Nativeと依存ライブラリをダウンロードするため、ネットワーク接続が必要。
 
-このXcodeアプリは、製品用の共有画面ではなく、KMP・iOSの技術検証とデバッグ用のアプリである。
-検証用のKotlin画面は `verifyApp/` に置き、製品用の `composeApp/` と `shared/` から参照しない。
+## 製品用の画面
 
-1. リポジトリのルートで `open iosApp/Slevo.xcodeproj` を実行する。
+`open iosApp/Slevo.xcodeproj` を実行し、iPhoneシミュレーターを選んで `⌘R` で起動する。
+ビルド時にGradleが `:composeApp` をコンパイルし、共有カテゴリ一覧画面が実際の `https://menu.5ch.io/bbsmenu.html` を取得して表示する。
+現在のiOSの入口は固定の `5ch.io` だけを扱い、サービスの追加・削除はまだ実装していない。
+
+共有画面のテストはリポジトリのルートで実行する。
+
+```sh
+mise exec -- ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test :composeApp:jvmTest :composeApp:iosSimulatorArm64Test
+```
+
+## デバッグ用の検証アプリ
+
+以下の検証画面は製品用の `composeApp` から参照しない `verifyApp/` に置いている。
+検証用のKotlin画面は `verifyApp/` にあり、製品の `iosApp` とは別のXcodeプロジェクトで起動する。
+
+1. リポジトリのルートで `open iosApp/SlevoVerify.xcodeproj` を実行する。
 2. Xcodeの実行先にiPhoneシミュレーターを選び、`⌘R` で起動する。ビルド時にGradleが `:verifyApp` をコンパイルする。
 3. 「Slevo 動作確認」の2レスが表示されることを確認する。
 4. 検証用の板一覧から板とスレッドを選ぶと、レスを表示する。「戻る」で直前の一覧に戻る。
@@ -18,12 +32,6 @@ Apple SiliconのMacで、XcodeとiOS 17.2以降のシミュレーター、JDK 17
 HTTP 304では前回の内容を使い、416や不正な差分では全文を取り直す。
 HTMLの変換は改行、タグとBEアイコンURLの除去、基本的な文字参照と10進数の文字参照に限る。
 製品画面と実機の検証項目は[移行計画](../docs/app/kmp-migration-plan.md)を参照。
-
-共有コードのテストはリポジトリのルートで実行する。
-
-```sh
-mise exec -- ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test
-```
 
 ## 画像表示とズームの検証
 
@@ -37,7 +45,7 @@ mise exec -- ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test
 
 ## 投稿フォームとCookieの検証
 
-シミュレーターを1台だけ起動し、最新のDebug版をインストールする。Xcodeの実行を停止してから、リポジトリのルートで実行する。
+シミュレーターを1台だけ起動し、`SlevoVerify.xcodeproj` の最新Debug版をインストールする。Xcodeの実行を停止してから、リポジトリのルートで実行する。
 
 ```sh
 python3 iosApp/verify_post.py
@@ -54,7 +62,7 @@ python3 iosApp/verify_post.py
 
 ## RoomとDataStoreの再起動テスト
 
-シミュレーターを1台だけ起動し、最新のDebug版をインストールする。Xcodeの実行を停止し、リポジトリのルートで次を実行する。
+シミュレーターを1台だけ起動し、`SlevoVerify.xcodeproj` の最新Debug版をインストールする。Xcodeの実行を停止し、リポジトリのルートで次を実行する。
 
 ```sh
 python3 iosApp/verify_storage.py

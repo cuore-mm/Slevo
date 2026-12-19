@@ -83,7 +83,7 @@ def main():
         server.token = secrets.token_hex(12)
         for phase in ("initial", "confirm"):
             subprocess.run(
-                ["xcrun", "simctl", "launch", "--terminate-running-process", "booted", "com.websarva.slevo.poc"],
+                ["xcrun", "simctl", "launch", "--terminate-running-process", "booted", "com.websarva.slevo.verify"],
                 env={**os.environ, "SIMCTL_CHILD_SLEVO_POST_PROBE": phase},
                 check=True,
             )

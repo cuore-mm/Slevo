@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">戻る</string>
+    <string name="retry">再試行</string>
+    <string name="category_empty">カテゴリがありません</string>
+</resources>

@@ -9,7 +9,7 @@ async def launch(phase, token):
     """前のプロセスを終了し、今回の検証が完了したことを標準出力で確認する。"""
     process = await asyncio.create_subprocess_exec(
         "xcrun", "simctl", "launch", "--console", "--terminate-running-process",
-        "booted", "com.websarva.slevo.poc",
+        "booted", "com.websarva.slevo.verify",
         env={
             **os.environ,
             "SIMCTL_CHILD_SLEVO_STORAGE_PROBE": phase,

@@ -26,7 +26,6 @@ import com.websarva.wings.android.slevo.ui.bbslist.BbsListTopBarScreen
 import com.websarva.wings.android.slevo.ui.bbslist.board.BbsBoardViewModel
 import com.websarva.wings.android.slevo.ui.bbslist.board.CategorisedBoardListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.category.BoardCategoryListViewModel
-import com.websarva.wings.android.slevo.ui.bbslist.category.BoaredCategoryListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.AddBbsDialog
 import com.websarva.wings.android.slevo.ui.bbslist.service.DeleteBbsDialog
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListScreen
@@ -37,6 +36,7 @@ import com.websarva.wings.android.slevo.ui.common.mergeScaffoldPaddingValues
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.util.isInRoute
 import kotlinx.coroutines.launch
+import slevo.composeapp.category.CategoryListScreen
 
 /** 登録済みサービス、カテゴリ、板一覧のナビゲーション先を構成する。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -225,36 +225,28 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
             popExitTransition = { defaultPopExitTransition() }
         ) {
             val viewModel: BoardCategoryListViewModel = hiltViewModel(it)
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.state.collectAsState()
 
-            Scaffold(
-                topBar = {
-                    BbsListTopBarScreen(
-                        title = uiState.serviceName,
-                        onNavigationClick = openDrawer,
-                        onSearchClick = {}
-                    )
-                },
-            ) { innerPadding ->
-                val contentPadding = mergeScaffoldPaddingValues(innerPadding, appChromePadding)
-                BoaredCategoryListScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                    uiState = uiState,
-                    onCategoryClick = { category ->
+            CategoryListScreen(
+                state = uiState,
+                onEvent = viewModel::onEvent,
+                onCategoryClick = { category ->
+                    category.key.toLongOrNull()?.let { categoryId ->
                         navController.navigate(
                             AppRoute.BoardListByCategory(
-                                serviceId = uiState.serviceId,
-                                categoryId = category.categoryId,
-                                serviceName = uiState.serviceName,
+                                serviceId = viewModel.serviceId,
+                                categoryId = categoryId,
+                                serviceName = viewModel.serviceName,
                                 categoryName = category.name,
                             )
                         ) {
                             launchSingleTop = true
                         }
                     }
-                )
-            }
+                },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = appChromePadding,
+            )
         }
         //カテゴリ -> 板一覧
         composable<AppRoute.BoardListByCategory>(

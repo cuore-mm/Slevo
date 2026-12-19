@@ -12,19 +12,40 @@ kotlin {
         minSdk = 24
         androidResources { enable = true }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    jvm()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "SlevoCompose"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
             api(project(":shared"))
+            implementation(compose.runtime)
+            implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
+            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
         androidMain.dependencies {
             implementation(compose.uiTooling)
+        }
+        iosMain.dependencies {
+            implementation("io.ktor:ktor-client-core:3.3.1")
+            implementation("io.ktor:ktor-client-darwin:3.3.1")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation("org.jetbrains.compose.ui:ui-test:1.9.3")
+        }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
         }
     }
 }

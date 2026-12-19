@@ -3,110 +3,55 @@ package com.websarva.wings.android.slevo.ui.bbslist.category
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.websarva.wings.android.slevo.data.datasource.local.dao.bbs.CategoryWithBoardCount
 import com.websarva.wings.android.slevo.data.repository.BbsServiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import slevo.category.CategoryListItem
+import slevo.category.CategoryListRepository
+import slevo.composeapp.category.CategoryListController
+import slevo.composeapp.category.CategoryListEvent
+import slevo.composeapp.category.CategoryListUiState
 import javax.inject.Inject
 
-/**
- * カテゴリ一覧画面の ViewModel
- */
+/** カテゴリ一覧画面のViewModel。既存Repositoryを共通コントローラーへアダプタで接続する。 */
 @HiltViewModel
 class BoardCategoryListViewModel @Inject constructor(
-    private val repository: BbsServiceRepository,
-    savedStateHandle: SavedStateHandle
+    repository: BbsServiceRepository,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-
-    // サービスIDと表示名を SavedStateHandle から取得
-    private val serviceId: Long = savedStateHandle.get<Long>("serviceId")
+    /** 遷移先の板一覧が使うサービスID。 */
+    val serviceId: Long = savedStateHandle.get<Long>("serviceId")
         ?: error("serviceId is required")
-    private val serviceName: String = savedStateHandle.get<String>("serviceName")
+
+    /** 画面ヘッダーに表示するサービス名。 */
+    val serviceName: String = savedStateHandle.get<String>("serviceName")
         ?: ""
 
-    private val _uiState = MutableStateFlow(
-        BoardCategoryListUiState(
-            serviceId = serviceId,
-            serviceName = serviceName
-        )
+    private val categoryController = CategoryListController(
+        repository = object : CategoryListRepository {
+            override suspend fun loadCategories(): List<CategoryListItem> =
+                withContext(Dispatchers.IO) {
+                    repository.getCategoriesWithCount(serviceId).first().map { it.toCategoryListItem() }
+                }
+        },
+        scope = viewModelScope,
+        title = serviceName,
     )
-    val uiState: StateFlow<BoardCategoryListUiState> = _uiState.asStateFlow()
 
-    init {
-        loadCategoryInfo()
-    }
+    /** 画面が描画するカテゴリ一覧の状態。 */
+    val state: StateFlow<CategoryListUiState> = categoryController.state
 
-    /**
-     * カテゴリ一覧と各カテゴリの板数を取得し UIState に反映
-     */
-    private fun loadCategoryInfo() {
-        viewModelScope.launch {
-            repository.getCategoriesWithCount(serviceId)      // Room → Flow
-                .flowOn(Dispatchers.IO)                       // ← DB 取得を IO で
-                .map { list ->
-                    list.map { cwc ->                         // ← リスト変換も別スレッド
-                        CategoryInfo(
-                            categoryId = cwc.category.categoryId,
-                            name = cwc.category.name,
-                            boardCount = cwc.boardCount
-                        )
-                    }
-                }
-                .flowOn(Dispatchers.Default)                  // ← 計算を CPU バックグラウンドへ
-                .distinctUntilChanged()                       // 同内容なら無視
-                .onStart {
-                    withContext(Dispatchers.Main) {
-                        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                    }
-                }
-                .catch { e ->
-                    withContext(Dispatchers.Main) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = e.localizedMessage ?: "不明なエラー"
-                            )
-                        }
-                    }
-                }
-                .collectLatest { infos ->                     // ここまで BG スレッド
-                    withContext(Dispatchers.Main) {           // ← UI 更新だけ Main
-                        _uiState.update {
-                            it.copy(categories = infos, isLoading = false, errorMessage = null)
-                        }
-                    }
-                }
-        }
-    }
+    /** カテゴリ一覧の操作イベントを共通コントローラーへ渡す。 */
+    fun onEvent(event: CategoryListEvent) = categoryController.onEvent(event)
 }
 
-/**
- * UI ステート: サービス情報＋カテゴリ一覧
- */
-data class BoardCategoryListUiState(
-    val serviceId: Long,
-    val serviceName: String = "",
-    val categories: List<CategoryInfo> = emptyList(),
-    val isLoading: Boolean = false,
-    val errorMessage: String? = null
-)
-
-/**
- * UI 用カテゴリ情報
- */
-data class CategoryInfo(
-    val categoryId: Long,
-    val name: String,
-    val boardCount: Int
+/** 既存Roomのカテゴリと板数を、画面用のカテゴリ項目へ変換する。 */
+internal fun CategoryWithBoardCount.toCategoryListItem() = CategoryListItem(
+    key = category.categoryId.toString(),
+    name = category.name,
+    boardCount = boardCount,
 )
