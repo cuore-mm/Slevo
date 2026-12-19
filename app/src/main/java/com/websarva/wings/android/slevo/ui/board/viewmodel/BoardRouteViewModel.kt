@@ -314,6 +314,7 @@ class BoardRouteViewModel @Inject constructor(
                 gestureSettings = baseInput.gestureSettings,
                 isLoading = session.isLoading,
                 isTabSwipeEnabled = session.isTabSwipeEnabled,
+                loadFailed = session.loadFailed,
             )
         }
             .onStart {
@@ -358,7 +359,7 @@ class BoardRouteViewModel @Inject constructor(
     private fun launchBoardRefresh(tab: BoardTabInfo, isManual: Boolean) {
         val tabKey = tab.boardUrl
         boardRefreshJobs.remove(tabKey)?.cancel()
-        updateBoardSessionState(tabKey) { it.copy(isLoading = true, loadProgress = 0f) }
+        updateBoardSessionState(tabKey) { it.copy(isLoading = true, loadFailed = false, loadProgress = 0f) }
         val job = viewModelScope.launch {
             try {
                 refreshBoardInternal(tab, isManual)
@@ -389,7 +390,9 @@ class BoardRouteViewModel @Inject constructor(
                 updateBoardSessionState(tab.boardUrl) { state -> state.copy(loadProgress = progress) }
             }
             if (!success) {
-                updateBoardSessionState(tab.boardUrl) { it.copy(pendingToastResId = R.string.board_load_failed) }
+                updateBoardSessionState(tab.boardUrl) {
+                    it.copy(pendingToastResId = R.string.board_load_failed, loadFailed = true)
+                }
             }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
@@ -397,7 +400,9 @@ class BoardRouteViewModel @Inject constructor(
                 message = "Failed to refresh board threads: ${tab.boardUrl}",
                 throwable = error
             )
-            updateBoardSessionState(tab.boardUrl) { it.copy(pendingToastResId = R.string.board_load_failed) }
+            updateBoardSessionState(tab.boardUrl) {
+                it.copy(pendingToastResId = R.string.board_load_failed, loadFailed = true)
+            }
         } finally {
             // --- UI state update ---
             if (isBoardTabOpen(tab.boardUrl)) {

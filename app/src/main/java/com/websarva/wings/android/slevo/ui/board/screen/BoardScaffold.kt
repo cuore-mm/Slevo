@@ -4,33 +4,45 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.R
+import com.websarva.wings.android.slevo.data.model.GestureAction
 import com.websarva.wings.android.slevo.ui.bbsroute.BbsRouteBottomBar
 import com.websarva.wings.android.slevo.ui.bbsroute.BbsRouteScaffold
 import com.websarva.wings.android.slevo.ui.bbsroute.TabSelectionResolution
 import com.websarva.wings.android.slevo.ui.board.components.BoardTabTitleCard
 import com.websarva.wings.android.slevo.ui.board.components.BoardToolBar
 import com.websarva.wings.android.slevo.ui.board.dialog.BoardToolbarOverflowMenu
+import com.websarva.wings.android.slevo.ui.common.GestureHintOverlay
 import com.websarva.wings.android.slevo.ui.common.PostDialog
 import com.websarva.wings.android.slevo.ui.common.PostDialogMode
 import com.websarva.wings.android.slevo.ui.common.PostingDialog
 import com.websarva.wings.android.slevo.ui.common.SearchBottomBar
+import com.websarva.wings.android.slevo.ui.common.SlevoLazyColumnScrollbar
 import com.websarva.wings.android.slevo.ui.common.transition.BbsControllerSharedBoundsKey
 import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerActionsSharedBounds
 import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerSharedBounds
 import com.websarva.wings.android.slevo.ui.common.interaction.CommonGestureActionHandlers
+import com.websarva.wings.android.slevo.ui.common.interaction.ObserveGestureHintInvalidResetEffect
 import com.websarva.wings.android.slevo.ui.common.interaction.dispatchCommonGestureAction
+import com.websarva.wings.android.slevo.ui.common.interaction.executeGestureScrollAction
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.navigation.buildImageViewerRoute
 import com.websarva.wings.android.slevo.ui.navigation.navigateToThreadScreen
@@ -38,9 +50,13 @@ import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.thread.dialog.ResponseWebViewDialog
 import com.websarva.wings.android.slevo.ui.thread.sheet.ThreadInfoBottomSheet
 import com.websarva.wings.android.slevo.ui.common.postdialog.PostDialogAction
+import com.websarva.wings.android.slevo.ui.util.GestureHint
+import com.websarva.wings.android.slevo.ui.util.detectDirectionalGesture
 import com.websarva.wings.android.slevo.ui.util.parseBoardUrl
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
 import kotlinx.coroutines.launch
+import slevo.composeapp.threadlist.ThreadListEvent
+import slevo.composeapp.threadlist.ThreadListScreen
 
 /**
  * 板画面の表示とタブ解決をまとめて行う。
@@ -217,34 +233,40 @@ fun BoardScaffold(
                     routeViewModel.consumeResetScroll(tab.boardUrl)
                 }
             }
-            BoardScreen(
-                modifier = modifier,
-                contentPadding = contentPadding,
-                threads = uiState.threads ?: emptyList(),
-                onClick = { threadInfo ->
+            val threads = uiState.threads.orEmpty()
+            var gestureHint by remember { mutableStateOf<GestureHint>(GestureHint.Hidden) }
+            ObserveGestureHintInvalidResetEffect(
+                isInvalid = gestureHint is GestureHint.Invalid,
+                onReset = { gestureHint = GestureHint.Hidden },
+            )
+            val showScrollbar by remember(listState) {
+                derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+            }
+            val gestureSettings = uiState.gestureSettings
+            val listGestureModifier = Modifier.detectDirectionalGesture(
+                enabled = gestureSettings.isEnabled,
+                onGestureProgress = { direction ->
+                    gestureHint = direction?.let { gesture ->
+                        GestureHint.Direction(gesture, gestureSettings.assignments[gesture])
+                    } ?: GestureHint.Hidden
+                },
+                onGestureInvalid = { gestureHint = GestureHint.Invalid },
+            ) { direction ->
+                val action = gestureSettings.assignments[direction]
+                if (action == null) {
+                    gestureHint = GestureHint.Direction(direction, null)
+                    return@detectDirectionalGesture
+                }
+                gestureHint = GestureHint.Hidden
+                if (action == GestureAction.ToTop || action == GestureAction.ToBottom) {
                     coroutineScope.launch {
-                        val route = tabSessionStore.normalizeThreadRouteForNavigation(
-                            AppRoute.Thread(
-                                threadKey = threadInfo.key,
-                                boardUrl = uiState.boardInfo.url,
-                                boardName = uiState.boardInfo.name,
-                                boardId = uiState.boardInfo.boardId,
-                                threadTitle = threadInfo.title,
-                                resCount = threadInfo.resCount
-                            )
+                        executeGestureScrollAction(
+                            action = action,
+                            listState = listState,
+                            fallbackItemCount = threads.size,
                         )
-                        val index = tabSessionStore.registerAndSelectThreadRoute(route)
-                        if (index >= 0) navController.navigateToThreadScreen(route)
                     }
-                },
-                onLongClick = { threadInfo ->
-                    routeViewModel.openThreadInfoSheet(tab.boardUrl, threadInfo)
-                },
-                isRefreshing = uiState.isLoading,
-                onRefresh = { routeViewModel.refreshBoard(tab.boardUrl) },
-                listState = listState,
-                gestureSettings = uiState.gestureSettings,
-                onGestureAction = { action ->
+                } else {
                     dispatchCommonGestureAction(
                         action = action,
                         handlers = CommonGestureActionHandlers(
@@ -266,8 +288,68 @@ fun BoardScaffold(
                             },
                         ),
                     )
+                }
+            }
+            /** 共有スレ一覧画面の操作を既存ViewModelへ接続する。 */
+            fun onThreadListEvent(event: ThreadListEvent) {
+                when (event) {
+                    ThreadListEvent.Retry,
+                    ThreadListEvent.Refresh,
+                    -> routeViewModel.refreshBoard(tab.boardUrl)
+
+                    ThreadListEvent.OpenSearch -> routeViewModel.setSearchMode(tab.boardUrl, true)
+                    ThreadListEvent.CloseSearch -> routeViewModel.setSearchMode(tab.boardUrl, false)
+                    is ThreadListEvent.SearchQueryChanged -> routeViewModel.updateSearchInput(
+                        tab.boardUrl,
+                        TextFieldValue(event.query, selection = TextRange(event.query.length)),
+                    )
+
+                    ThreadListEvent.OpenSortSheet -> routeViewModel.openSortBottomSheet(tab.boardUrl)
+                    ThreadListEvent.CloseSortSheet -> routeViewModel.closeSortBottomSheet(tab.boardUrl)
+                    is ThreadListEvent.SortKeySelected -> routeViewModel.setSortKey(tab.boardUrl, event.sortKey)
+                    ThreadListEvent.ToggleSortOrder -> routeViewModel.toggleSortOrder(tab.boardUrl)
+                }
+            }
+            val loadErrorMessage = stringResource(R.string.board_load_failed)
+            ThreadListScreen(
+                state = uiState.toThreadListUiState(loadErrorMessage),
+                onEvent = ::onThreadListEvent,
+                onThreadClick = { threadItem ->
+                    coroutineScope.launch {
+                        val route = tabSessionStore.normalizeThreadRouteForNavigation(
+                            AppRoute.Thread(
+                                threadKey = threadItem.key,
+                                boardUrl = uiState.boardInfo.url,
+                                boardName = uiState.boardInfo.name,
+                                boardId = uiState.boardInfo.boardId,
+                                threadTitle = threadItem.title,
+                                resCount = threadItem.resCount,
+                            ),
+                        )
+                        val index = tabSessionStore.registerAndSelectThreadRoute(route)
+                        if (index >= 0) navController.navigateToThreadScreen(route)
+                    }
                 },
-                searchQuery = uiState.searchQuery,
+                onThreadLongClick = { threadItem ->
+                    threads.firstOrNull { it.key == threadItem.key }?.let { threadInfo ->
+                        routeViewModel.openThreadInfoSheet(tab.boardUrl, threadInfo)
+                    }
+                },
+                modifier = modifier,
+                showScreenHeader = false,
+                contentPadding = contentPadding,
+                listState = listState,
+                listModifier = listGestureModifier,
+                listOverlay = { overlayState ->
+                    SlevoLazyColumnScrollbar(
+                        modifier = Modifier.fillMaxSize(),
+                        state = overlayState,
+                        enabled = showScrollbar,
+                    ) {}
+                    if (uiState.gestureSettings.showActionHints) {
+                        GestureHintOverlay(state = gestureHint)
+                    }
+                },
             )
             ThreadInfoBottomSheet(
                 showThreadInfoSheet = uiState.showThreadInfoSheet,
@@ -288,19 +370,6 @@ fun BoardScaffold(
             )
         },
         optionalSheetContent = { tab, uiState ->
-            val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            if (uiState.showSortSheet) {
-                SortBottomSheet(
-                    sheetState = sortSheetState,
-                    onDismissRequest = { routeViewModel.closeSortBottomSheet(tab.boardUrl) },
-                    sortKeys = uiState.sortKeys,
-                    currentSortKey = uiState.currentSortKey,
-                    isSortAscending = uiState.isSortAscending,
-                    onSortKeySelected = { routeViewModel.setSortKey(tab.boardUrl, it) },
-                    onToggleSortOrder = { routeViewModel.toggleSortOrder(tab.boardUrl) },
-                )
-            }
-
             if (uiState.showMoreSheet) {
                 BoardToolbarOverflowMenu(
                     onDismissRequest = { routeViewModel.closeMoreSheet(tab.boardUrl) },

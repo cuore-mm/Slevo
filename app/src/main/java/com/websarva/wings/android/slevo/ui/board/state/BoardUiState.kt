@@ -38,6 +38,7 @@ data class BoardUiState(
     override val gestureSettings: GestureSettings = GestureSettings.DEFAULT,
     override val isLoading: Boolean = false,
     override val isTabSwipeEnabled: Boolean = true,
+    val loadFailed: Boolean = false,
 ) : BaseUiState<BoardUiState> {
     override fun copyState(
         boardInfo: BoardInfo,

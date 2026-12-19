@@ -117,6 +117,7 @@ class BoardRouteViewModelTest {
         advanceUntilIdle()
 
         assertEquals(com.websarva.wings.android.slevo.R.string.board_load_failed, dependencies.sessionStates.value[tab.boardUrl]?.pendingToastResId)
+        assertEquals(true, dependencies.sessionStates.value[tab.boardUrl]?.loadFailed)
     }
 
     @Test

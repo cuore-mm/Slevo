@@ -25,6 +25,7 @@ data class BoardSessionState(
     val resetScroll: Boolean = false,
     val pendingToastResId: Int? = null,
     val isLoading: Boolean = false,
+    val loadFailed: Boolean = false,
     val loadProgress: Float = 0f,
     val isTabSwipeEnabled: Boolean = true,
 ) {

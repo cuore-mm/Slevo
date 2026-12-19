@@ -6,7 +6,8 @@ Apple SiliconのMacで、XcodeとiOS 17.0以降のシミュレーター、JDK 17
 ## 製品用の画面
 
 `open iosApp/Slevo.xcodeproj` を実行し、iPhoneシミュレーターを選んで `⌘R` で起動する。
-ビルド時にGradleが `:composeApp` をコンパイルし、共有カテゴリ一覧画面が実際の `https://menu.5ch.io/bbsmenu.html` を取得して表示する。
+ビルド時にGradleが `:composeApp` をコンパイルし、共有サービス一覧からカテゴリ一覧、板一覧、スレ一覧まで移動できる。
+実際の `https://menu.5ch.io/bbsmenu.html` と選択した板の `subject.txt` を取得し、スレ一覧では検索、並べ替え、更新、エラー時の再試行を扱う。
 現在のiOSの入口は固定の `5ch.io` だけを扱い、サービスの追加・削除はまだ実装していない。
 
 共有画面のテストはリポジトリのルートで実行する。
