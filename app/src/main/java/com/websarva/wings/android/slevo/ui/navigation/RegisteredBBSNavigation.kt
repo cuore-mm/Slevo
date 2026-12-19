@@ -217,6 +217,7 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                         }
                     }
                 },
+                onBack = { navController.popBackStack() },
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = appChromePadding,
             )
@@ -255,6 +256,7 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                         }
                     }
                 },
+                onBack = { navController.popBackStack() },
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = appChromePadding,
             )
