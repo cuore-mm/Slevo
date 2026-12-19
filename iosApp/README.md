@@ -1,6 +1,6 @@
 # SlevoのiOSアプリ
 
-Apple SiliconのMacで、XcodeとiOS 17.2以降のシミュレーター、JDK 17を使う。
+Apple SiliconのMacで、XcodeとiOS 17.0以降のシミュレーター、JDK 17を使う。
 初回はKotlin/Nativeと依存ライブラリをダウンロードするため、ネットワーク接続が必要。
 
 ## 製品用の画面
