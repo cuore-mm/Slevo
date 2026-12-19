@@ -2,6 +2,7 @@ plugins {
     kotlin("multiplatform")
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     id("org.jetbrains.compose")
 }
 
@@ -38,11 +39,13 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-core:3.3.1")
             implementation("io.ktor:ktor-client-darwin:3.3.1")
+            implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.1.1")
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation("org.jetbrains.compose.ui:ui-test:1.9.3")
+            implementation("org.jetbrains.compose.ui:ui-test:1.10.3")
         }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)

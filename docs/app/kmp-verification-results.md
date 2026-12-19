@@ -32,7 +32,7 @@ Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーターを使用した。実�
 | Ksoup 0.2.5 | 板メニューと投稿確認HTMLではJsoupの代替候補。Android版の `PostParser` が扱う成功・警告・エラーも移植する |
 | Room 2.7.0、SQLite Bundled 2.5.0、Preferences DataStore 1.2.1 | 継続採用の候補。検証用の `ProbeDatabase` は分離し、既存Android版のスキーマと設定キーを維持する |
 | Coil 3.3.0、Skia、Zoomable 2.9.0 | 静止画はCoilとKtorを使う。Telephotoの `zoomable-image-coil3` 0.18.0と0.19.0にはiOS向け配布がない。本番の第一候補は[ZoomImage](https://github.com/panpf/zoomimage)で、検証済みのZoomableと比較する。iOSのGIFは全フレーム保持から少数フレームを保持する方式に変更する |
-| DI・ナビゲーション | Metroを第一候補とする。ナビゲーションは既存のNavigation 2を基準にNavigation 3と比較する。どちらも採用判断に必要な検証は未実施 |
+| DI・ナビゲーション | Metroは未検証。ナビゲーションはiOSでNavigation 3 1.1.1を導入し、AndroidのNavigation 2を維持したまま採用できることを確認した（[Navigation 3の検証と導入](#navigation-3ios先行の検証と導入2026年12月19日)） |
 
 ## 共通基盤整備の結果
 
@@ -63,3 +63,43 @@ python3 iosApp/verify_storage.py
 ```
 
 実際の5chの閲覧、保存したDATのAndroid版との比較、画像の録画とズーム確認は、このコマンド群には含まれない。
+
+## Navigation 3（iOS先行）の検証と導入（2026年12月19日）
+
+iOSの閲覧導線（サービス一覧、カテゴリ一覧、板一覧）をCompose MultiplatformのNavigation 3へ置き換え、AndroidはNavigation 2のままビルドとテストを維持できるか確認した。
+検証後、同じ変更を `feature/migrate-kmp` へ導入した。Navigation 3の依存は `composeApp/iosMain` だけに置き、Androidの遷移基盤は変更していない。
+
+### 変更したバージョン
+
+| 対象 | 変更前 | 導入時 |
+|---|---|---|
+| Kotlin | 2.2.10 | 2.3.20 |
+| Compose Multiplatformプラグイン | 1.9.3 | 1.10.3 |
+| Navigation 3 UI（`iosMain`のみ） | なし | 1.1.1 |
+| Compose UIテスト | 1.9.3 | 1.10.3 |
+| AGP、Gradle、Android Navigation | 9.0.1、9.1.0、2.8.9 | 変更なし |
+
+`verifyApp` のCompose・Lifecycle依存もプラグインと揃えた。Androidのランタイムクラスパスに `navigation3` が入らないことも確認した。
+
+### 確認できたこと
+
+- Androidの `assembleDebug` と既存単体テスト1059件が成功した。
+- `shared` のJVMテスト15件・iOSシミュレーター18件、`composeApp` のJVMテスト19件・iOSシミュレーター21件、`verifyApp` のiOSシミュレーター3件が成功した。
+- XcodeのDebugビルド（iOS 27.2、iPhone 18 Proシミュレーター）が成功し、実サーバーの板メニューを取得してサービス一覧を表示できた。
+- iOSシミュレーターでサービス一覧からカテゴリ一覧、板一覧まで進み、画面左端からのスワイプで1画面前へ戻れた。短いスワイプでは戻らず、キャンセルとして扱われた。
+- 板一覧からカテゴリ一覧へスワイプで戻ったとき、スクロール位置と表示中のカテゴリが復元された。
+- 戻るボタンと再試行は既存のCompose UIテストで確認した。シミュレーターでは戻るボタンのアクセシビリティ操作による遷移と、バックグラウンド復帰後の画面保持を確認した。
+- Androidエミュレーターで新しいDebug APKを起動し、サービス一覧、カテゴリ一覧、板一覧の移動と戻る操作にクラッシュがないことを確認した。
+
+### 導入時の対応と注意点
+
+- `navigation3-ui` 1.1.1のiOS向けKLIBはKotlin 2.3.20でビルドされており、Kotlin 2.2.20ではコンパイルできない。導入ではKotlin 2.3.20へ更新した。
+- Kotlin 2.3.20では、`AppDatabase.kt` の `arrayOf` 2箇所で型が `Comparable<*>` と `Serializable` の交差型に推論されてコンパイルエラーになった。`arrayOf<Any?>` と明示して解消した。
+- `kotlinx.serialization` 1.7.3では `subclassesOfSealed` が使えないため、`SavedStateConfiguration` にルート3件の `subclass` を明示登録した。ルート追加時も同じ登録が必要になる。
+- `NavDisplay` のエントリ内で、サービス一覧の読み込み・エラー状態をローカルの `remember` 変数のまま参照すると、エラー表示や再試行後の更新が反映されなかった。`MutableStateFlow` を `collectAsState` で読む形へ変更すると更新された。カテゴリ・板と同じ状態管理の形に揃えている。
+- Compose Multiplatform 1.10系では `compose.runtime` などのプラグイン依存エイリアスに非推奨警告が出る。ビルドは通るが、今後直接依存へ移す余地がある。
+
+### 未検証の範囲
+
+スレ一覧・スレ画面を含む深い画面履歴、タブ切替と復元、ディープリンク、プロセス終了後の復元、アダプティブな2ペイン表示、スクロールやピンチ操作と戻るジェスチャーの競合は今回の対象外。
+Navigation 3はiOSだけに導入し、AndroidのNavigation 2とは共有していない。両OSで同じ戻るスタックや共有ViewModelを使う必要が出た段階で、Androidの移行を別単位として判断する。

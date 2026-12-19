@@ -567,7 +567,7 @@ abstract class AppDatabase : RoomDatabase() {
                 "INSERT OR IGNORE INTO thread_states (" +
                     "threadId, boardId, boardUrl, boardName, threadKey, title, latestResCount, updatedAt" +
                     ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                arrayOf(threadId, boardId, boardUrl, boardName, threadKey, title, latestResCount, updatedAt)
+                arrayOf<Any?>(threadId, boardId, boardUrl, boardName, threadKey, title, latestResCount, updatedAt)
             )
             db.execSQL(
                 "UPDATE thread_states SET " +
@@ -575,7 +575,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "latestResCount = CASE " +
                     "WHEN latestResCount < ? THEN ? ELSE latestResCount END, " +
                     "updatedAt = ? WHERE threadId = ?",
-                arrayOf(
+                arrayOf<Any?>(
                     boardId,
                     boardUrl,
                     boardName,
