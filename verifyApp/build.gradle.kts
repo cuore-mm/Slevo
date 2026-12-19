@@ -21,10 +21,10 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.androidx.datastore.preferences)
-            implementation("org.jetbrains.compose.runtime:runtime:1.9.3")
-            implementation("org.jetbrains.compose.foundation:foundation:1.9.3")
-            implementation("org.jetbrains.compose.material3:material3:1.9.0")
-            implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.5")
+            implementation("org.jetbrains.compose.runtime:runtime:1.10.3")
+            implementation("org.jetbrains.compose.foundation:foundation:1.10.3")
+            implementation("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
+            implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
             implementation(libs.coil3.coil.compose)
             implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coilComposeVersion.get()}")
             implementation("net.engawapg.lib:zoomable:2.9.0")
@@ -34,7 +34,7 @@ kotlin {
         iosTest.dependencies {
             implementation(kotlin("test"))
             implementation("io.ktor:ktor-client-mock:3.3.1")
-            implementation("org.jetbrains.compose.ui:ui-test:1.9.3")
+            implementation("org.jetbrains.compose.ui:ui-test:1.10.3")
         }
     }
 }
