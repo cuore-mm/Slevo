@@ -24,7 +24,7 @@ import com.websarva.wings.android.slevo.ui.bbslist.service.toServiceListItem
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.util.isInRoute
 import kotlinx.coroutines.launch
-import slevo.composeapp.board.BoardListScreen
+import slevo.composeapp.boardlist.BoardListScreen
 import slevo.composeapp.category.CategoryListScreen
 import slevo.composeapp.service.ServiceListScreen
 import slevo.composeapp.service.ServiceListUiState as SharedServiceListUiState

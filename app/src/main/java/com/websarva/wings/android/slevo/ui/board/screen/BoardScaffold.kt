@@ -60,8 +60,8 @@ import com.websarva.wings.android.slevo.ui.util.detectDirectionalGesture
 import com.websarva.wings.android.slevo.ui.util.parseBoardUrl
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
 import kotlinx.coroutines.launch
-import slevo.composeapp.threadlist.ThreadListEvent
-import slevo.composeapp.threadlist.ThreadListScreen
+import slevo.composeapp.board.BoardEvent
+import slevo.composeapp.board.BoardScreen
 
 /**
  * 板画面の表示とタブ解決をまとめて行う。
@@ -309,30 +309,30 @@ fun BoardScaffold(
                     )
                 }
             }
-            /** 共有スレ一覧画面の操作を既存ViewModelへ接続する。 */
-            fun onThreadListEvent(event: ThreadListEvent) {
+            /** 共有板画面の操作を既存ViewModelへ接続する。 */
+            fun onBoardEvent(event: BoardEvent) {
                 when (event) {
-                    ThreadListEvent.Retry,
-                    ThreadListEvent.Refresh,
+                    BoardEvent.Retry,
+                    BoardEvent.Refresh,
                     -> routeViewModel.refreshBoard(tab.boardUrl)
 
-                    ThreadListEvent.OpenSearch -> routeViewModel.setSearchMode(tab.boardUrl, true)
-                    ThreadListEvent.CloseSearch -> routeViewModel.setSearchMode(tab.boardUrl, false)
-                    is ThreadListEvent.SearchQueryChanged -> routeViewModel.updateSearchInput(
+                    BoardEvent.OpenSearch -> routeViewModel.setSearchMode(tab.boardUrl, true)
+                    BoardEvent.CloseSearch -> routeViewModel.setSearchMode(tab.boardUrl, false)
+                    is BoardEvent.SearchQueryChanged -> routeViewModel.updateSearchInput(
                         tab.boardUrl,
                         TextFieldValue(event.query, selection = TextRange(event.query.length)),
                     )
 
-                    ThreadListEvent.OpenSortSheet -> routeViewModel.openSortBottomSheet(tab.boardUrl)
-                    ThreadListEvent.CloseSortSheet -> routeViewModel.closeSortBottomSheet(tab.boardUrl)
-                    is ThreadListEvent.SortKeySelected -> routeViewModel.setSortKey(tab.boardUrl, event.sortKey)
-                    ThreadListEvent.ToggleSortOrder -> routeViewModel.toggleSortOrder(tab.boardUrl)
+                    BoardEvent.OpenSortSheet -> routeViewModel.openSortBottomSheet(tab.boardUrl)
+                    BoardEvent.CloseSortSheet -> routeViewModel.closeSortBottomSheet(tab.boardUrl)
+                    is BoardEvent.SortKeySelected -> routeViewModel.setSortKey(tab.boardUrl, event.sortKey)
+                    BoardEvent.ToggleSortOrder -> routeViewModel.toggleSortOrder(tab.boardUrl)
                 }
             }
             val loadErrorMessage = stringResource(R.string.board_load_failed)
-            ThreadListScreen(
-                state = uiState.toThreadListUiState(loadErrorMessage),
-                onEvent = ::onThreadListEvent,
+            BoardScreen(
+                state = uiState.toSharedBoardUiState(loadErrorMessage),
+                onEvent = ::onBoardEvent,
                 onThreadClick = { threadItem ->
                     coroutineScope.launch {
                         val route = tabSessionStore.normalizeThreadRouteForNavigation(

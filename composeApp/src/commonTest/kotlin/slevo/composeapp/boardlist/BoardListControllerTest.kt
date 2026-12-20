@@ -1,4 +1,4 @@
-package slevo.composeapp.board
+package slevo.composeapp.boardlist
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi

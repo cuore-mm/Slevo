@@ -1,4 +1,4 @@
-package slevo.composeapp.board
+package slevo.composeapp.boardlist
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

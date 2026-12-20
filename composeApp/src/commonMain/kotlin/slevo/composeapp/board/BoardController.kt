@@ -1,4 +1,4 @@
-package slevo.composeapp.threadlist
+package slevo.composeapp.board
 
 import com.websarva.wings.android.slevo.ui.board.state.ThreadSortKey
 import kotlinx.coroutines.CancellationException
@@ -12,8 +12,8 @@ import slevo.thread.ThreadListItem
 import slevo.thread.ThreadListRepository
 import slevo.thread.transformThreadList
 
-/** スレ一覧画面の表示状態。検索・並べ替えの条件と画面内ダイアログの開閉を含む。 */
-data class ThreadListUiState(
+/** 板画面の表示状態。検索・並べ替えの条件と画面内ダイアログの開閉を含む。 */
+data class BoardUiState(
     val title: String = "",
     val threads: List<ThreadListItem> = emptyList(),
     val isLoading: Boolean = false,
@@ -25,49 +25,49 @@ data class ThreadListUiState(
     val showSortSheet: Boolean = false,
 )
 
-/** スレ一覧画面からコントローラーへ送る操作。 */
-sealed interface ThreadListEvent {
+/** 板画面からコントローラーへ送る操作。 */
+sealed interface BoardEvent {
     /** 取得に失敗した一覧を再取得する。 */
-    data object Retry : ThreadListEvent
+    data object Retry : BoardEvent
 
     /** 表示中の一覧を更新する。 */
-    data object Refresh : ThreadListEvent
+    data object Refresh : BoardEvent
 
     /** 検索バーを開く。 */
-    data object OpenSearch : ThreadListEvent
+    data object OpenSearch : BoardEvent
 
     /** 検索バーを閉じ、検索語を消す。 */
-    data object CloseSearch : ThreadListEvent
+    data object CloseSearch : BoardEvent
 
     /** 検索語を変更して一覧を絞り込む。 */
-    data class SearchQueryChanged(val query: String) : ThreadListEvent
+    data class SearchQueryChanged(val query: String) : BoardEvent
 
     /** 並べ替えボトムシートを開く。 */
-    data object OpenSortSheet : ThreadListEvent
+    data object OpenSortSheet : BoardEvent
 
     /** 並べ替えボトムシートを閉じる。 */
-    data object CloseSortSheet : ThreadListEvent
+    data object CloseSortSheet : BoardEvent
 
     /** 並べ替え基準を選ぶ。 */
-    data class SortKeySelected(val sortKey: ThreadSortKey) : ThreadListEvent
+    data class SortKeySelected(val sortKey: ThreadSortKey) : BoardEvent
 
     /** 既定以外の並べ替えで昇順・降順を切り替える。 */
-    data object ToggleSortOrder : ThreadListEvent
+    data object ToggleSortOrder : BoardEvent
 }
 
 /**
- * スレ一覧の取得、検索、並べ替えの状態遷移を管理する共通コントローラー。
+ * 板画面の取得、検索、並べ替えの状態遷移を管理する共通コントローラー。
  *
  * 取得失敗時は表示済みの一覧を保持し、エラー表示と再試行を同じ状態で扱う。
  * 画面の寿命とコルーチンスコープはプラットフォーム側が所有する。
  */
-class ThreadListController(
+class BoardController(
     private val repository: ThreadListRepository,
     private val scope: CoroutineScope,
     title: String = "",
 ) {
-    private val _state = MutableStateFlow(ThreadListUiState(title = title))
-    val state: StateFlow<ThreadListUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(BoardUiState(title = title))
+    val state: StateFlow<BoardUiState> = _state.asStateFlow()
     private var allThreads: List<ThreadListItem> = emptyList()
 
     init {
@@ -75,33 +75,33 @@ class ThreadListController(
     }
 
     /** 画面からの操作イベントを受け取り、検索・並べ替え・取得状態を更新する。 */
-    fun onEvent(event: ThreadListEvent) {
+    fun onEvent(event: BoardEvent) {
         when (event) {
-            ThreadListEvent.Retry,
-            ThreadListEvent.Refresh,
+            BoardEvent.Retry,
+            BoardEvent.Refresh,
             -> refresh()
 
-            ThreadListEvent.OpenSearch -> _state.update { it.copy(isSearchActive = true) }
-            ThreadListEvent.CloseSearch -> _state.update {
+            BoardEvent.OpenSearch -> _state.update { it.copy(isSearchActive = true) }
+            BoardEvent.CloseSearch -> _state.update {
                 val updated = it.copy(isSearchActive = false, searchQuery = "")
                 updated.copy(threads = applySearchAndSort(allThreads, updated))
             }
 
-            is ThreadListEvent.SearchQueryChanged -> _state.update {
+            is BoardEvent.SearchQueryChanged -> _state.update {
                 it.copy(
                     searchQuery = event.query,
                     threads = applySearchAndSort(allThreads, it.copy(searchQuery = event.query)),
                 )
             }
 
-            ThreadListEvent.OpenSortSheet -> _state.update { it.copy(showSortSheet = true) }
-            ThreadListEvent.CloseSortSheet -> _state.update { it.copy(showSortSheet = false) }
-            is ThreadListEvent.SortKeySelected -> _state.update {
+            BoardEvent.OpenSortSheet -> _state.update { it.copy(showSortSheet = true) }
+            BoardEvent.CloseSortSheet -> _state.update { it.copy(showSortSheet = false) }
+            is BoardEvent.SortKeySelected -> _state.update {
                 val updated = it.copy(sortKey = event.sortKey)
                 updated.copy(threads = applySearchAndSort(allThreads, updated))
             }
 
-            ThreadListEvent.ToggleSortOrder -> _state.update {
+            BoardEvent.ToggleSortOrder -> _state.update {
                 if (it.sortKey == ThreadSortKey.DEFAULT) return@update it
                 val updated = it.copy(isSortAscending = !it.isSortAscending)
                 updated.copy(threads = applySearchAndSort(allThreads, updated))
@@ -140,7 +140,7 @@ class ThreadListController(
     /** 現在の検索語と並べ替え条件を一覧へ適用する。 */
     private fun applySearchAndSort(
         source: List<ThreadListItem>,
-        state: ThreadListUiState,
+        state: BoardUiState,
     ): List<ThreadListItem> {
         return transformThreadList(
             threads = source,

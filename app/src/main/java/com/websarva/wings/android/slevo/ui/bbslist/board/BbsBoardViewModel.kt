@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import slevo.board.BoardListItem
 import slevo.board.BoardListRepository
-import slevo.composeapp.board.BoardListController
-import slevo.composeapp.board.BoardListEvent
-import slevo.composeapp.board.BoardListUiState
+import slevo.composeapp.boardlist.BoardListController
+import slevo.composeapp.boardlist.BoardListEvent
+import slevo.composeapp.boardlist.BoardListUiState
 import javax.inject.Inject
 
 /** 板一覧画面のViewModel。既存Roomの板一覧を共通コントローラーへアダプタで接続する。 */

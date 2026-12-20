@@ -41,16 +41,16 @@ import slevo.board.BoardListRepository
 import slevo.board.toBoardListItems
 import slevo.category.CategoryListRepository
 import slevo.category.toCategoryListItems
-import slevo.composeapp.board.BoardListController
-import slevo.composeapp.board.BoardListScreen
+import slevo.composeapp.board.BoardController
+import slevo.composeapp.board.BoardScreen
+import slevo.composeapp.boardlist.BoardListController
+import slevo.composeapp.boardlist.BoardListScreen
 import slevo.composeapp.category.CategoryListController
 import slevo.composeapp.category.CategoryListScreen
 import slevo.composeapp.generated.resources.Res
 import slevo.composeapp.generated.resources.board_list
 import slevo.composeapp.service.ServiceListScreen
 import slevo.composeapp.service.ServiceListUiState
-import slevo.composeapp.threadlist.ThreadListController
-import slevo.composeapp.threadlist.ThreadListScreen
 import slevo.decodeDat
 import slevo.service.ServiceListItem
 import slevo.thread.ThreadListItem
@@ -75,7 +75,7 @@ private data class BoardsRoute(val categoryIndex: Int) : BrowseRoute
 
 /** 指定した板のスレ一覧を表示するルート。 */
 @Serializable
-private data class ThreadListRoute(
+private data class BoardRoute(
     val boardName: String,
     val boardUrl: String,
 ) : BrowseRoute
@@ -87,7 +87,7 @@ private val iosBrowseNavigationConfig = SavedStateConfiguration {
             subclass(ServicesRoute::class, ServicesRoute.serializer())
             subclass(CategoriesRoute::class, CategoriesRoute.serializer())
             subclass(BoardsRoute::class, BoardsRoute.serializer())
-            subclass(ThreadListRoute::class, ThreadListRoute.serializer())
+            subclass(BoardRoute::class, BoardRoute.serializer())
         }
     }
 }
@@ -106,7 +106,7 @@ internal class RemoteBoardMenu(
 }
 
 /** 実際の5chから板の subject.txt を取得してスレ一覧画面へ渡す。 */
-internal class RemoteThreadList(
+internal class RemoteBoardThreadList(
     client: HttpClient,
 ) {
     private val catalog = BoardCatalog(client) { bytes -> bytes.decodeDat() }
@@ -141,7 +141,7 @@ internal fun IosBrowsingApp(
     val serviceScroll = rememberLazyListState()
     val categoryScroll = rememberLazyListState()
     val boardScroll = rememberLazyListState()
-    val threadControllers = remember { mutableMapOf<String, ThreadListController>() }
+    val threadControllers = remember { mutableMapOf<String, BoardController>() }
     val threadScrollStates = remember { mutableMapOf<String, LazyListState>() }
 
     // --- Menu loading ---
@@ -250,7 +250,7 @@ internal fun IosBrowsingApp(
                             onEvent = boardController::onEvent,
                             onBoardClick = { board ->
                                 backStack.add(
-                                    ThreadListRoute(
+                                    BoardRoute(
                                         boardName = board.name,
                                         boardUrl = board.url,
                                     ),
@@ -262,9 +262,9 @@ internal fun IosBrowsingApp(
                         )
                     }
                 }
-                entry<ThreadListRoute> { route ->
+                entry<BoardRoute> { route ->
                     val threadController = threadControllers.getOrPut(route.boardUrl) {
-                        ThreadListController(
+                        BoardController(
                             repository = ThreadListRepository { fetchThreads(route.boardUrl) },
                             scope = scope,
                             title = route.boardName,
@@ -274,7 +274,7 @@ internal fun IosBrowsingApp(
                     val threadScroll = threadScrollStates.getOrPut(route.boardUrl) {
                         LazyListState()
                     }
-                    ThreadListScreen(
+                    BoardScreen(
                         state = state,
                         onEvent = threadController::onEvent,
                         onThreadClick = {},
@@ -299,7 +299,7 @@ fun mainViewController() = ComposeUIViewController {
         onDispose { client.close() }
     }
     val source = remember(client) { RemoteBoardMenu(client) }
-    val threadSource = remember(client) { RemoteThreadList(client) }
+    val threadSource = remember(client) { RemoteBoardThreadList(client) }
     IosBrowsingApp(
         fetchMenu = source::load,
         fetchThreads = threadSource::load,

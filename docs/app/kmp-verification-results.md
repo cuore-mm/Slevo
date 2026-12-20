@@ -106,13 +106,13 @@ Navigation 3はiOSだけに導入し、AndroidのNavigation 2とは共有して�
 
 ## 段階1 単位3（スレ一覧）の実装結果（2026年12月20日）
 
-共通の画面枠 `BbsScreenFrame` とボトムバー `BbsBottomBar`、タイトルカード `BbsBottomBarTitleCard`、スレ一覧画面 `ThreadListScreen`、`ThreadListController` を `composeApp/commonMain` に実装した。`shared` にはスレ一覧のモデル・Repository契約・`subject.txt` 由来のメタ情報変換、検索と並べ替えの共通処理を追加した。
+共通の画面枠 `BbsScreenFrame` とボトムバー `BbsBottomBar`、タイトルカード `BbsBottomBarTitleCard`、板画面 `BoardScreen`、`BoardController` を `composeApp/commonMain` に実装した。板画面は `slevo.composeapp.board`、板一覧は `slevo.composeapp.boardlist` に配置した。`shared` にはスレ一覧のモデル・Repository契約・`subject.txt` 由来のメタ情報変換、検索と並べ替えの共通処理を追加した。
 
 ボトムバーとタイトルカードは両OSで同じ部品を使う。iOSは戻る・タイトル・更新をカード内に置き、並び替えと検索を操作行へ、検索バーを検索時へ渡す。Androidは既存のタブ用タイトルカードの位置に同じカードを置き、ブックマークとツールチップ付きの更新、Pager操作用の修飾子、4つの操作（並び替え・検索・スレッド作成・その他）、画面種別ボタン、音声入力をアダプタとして渡す。
 
 Androidは `BbsRouteScaffold` のタブ・Pager・スワイプ・共有遷移を残し、`BoardToolBar` と `ThreadToolBar` を共有ボトムバーと共有タイトルカードへの薄いアダプタにした。旧 `TabTitleCard` は削除した。既存のNG、既読・新着、ジェスチャー、スクロールバー、長押しシートはアダプタとして残し、旧 `BoardScreen` と旧 `SortBottomSheet` を共有画面へ置き換えて削除した。読み込み失敗は共有画面のエラー表示と再試行へ接続し、表示済み一覧を保持した更新失敗も共有画面で扱う。共有画面が外側ホストの余白を一覧の `contentPadding` として扱うため、一覧は上部の半透明ステータスバー保護背景の下までスクロールできるedge-to-edge表示を維持する。
 
-iOSはNavigation 3のルートに `ThreadListRoute` を追加し、選択した板の実際の `subject.txt` をKtor Darwinと共有パーサーで取得する。検索バー、並べ替えボトムシート、更新、プル更新、エラーと再試行を実装し、検索・並べ替え・スクロール位置はアプリ起動中の画面履歴で保持する。
+iOSはNavigation 3のルートに `BoardRoute` を追加し、選択した板の実際の `subject.txt` をKtor Darwinと共有パーサーで取得する。検索バー、並べ替えボトムシート、更新、プル更新、エラーと再試行を実装し、検索・並べ替え・スクロール位置はアプリ起動中の画面履歴で保持する。
 
 ### 確認結果
 

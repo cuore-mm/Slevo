@@ -1,4 +1,4 @@
-package slevo.composeapp.threadlist
+package slevo.composeapp.board
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 
 /** スレ一覧画面が、行の表示、検索、並び替え、読み込み・空・エラー状態を扱うことを確認する。 */
 @OptIn(ExperimentalTestApi::class)
-class ThreadListScreenTest {
+class BoardScreenTest {
     private val first = ThreadListItem(
         key = "1700000001",
         title = "ニュース速報のスレ",
@@ -44,8 +44,8 @@ class ThreadListScreenTest {
         var backClicks = 0
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(title = "ニュース速報+", threads = listOf(first, second)),
+                BoardScreen(
+                    state = BoardUiState(title = "ニュース速報+", threads = listOf(first, second)),
                     onEvent = {},
                     onThreadClick = { clicked = it },
                     onBack = { backClicks++ },
@@ -65,11 +65,11 @@ class ThreadListScreenTest {
 
     @Test
     fun headerActionsEmitEventsAndSearchChangesQuery() = runComposeUiTest {
-        val events = mutableListOf<ThreadListEvent>()
+        val events = mutableListOf<BoardEvent>()
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(title = "ニュース速報+", threads = listOf(first)),
+                BoardScreen(
+                    state = BoardUiState(title = "ニュース速報+", threads = listOf(first)),
                     onEvent = { events += it },
                     onThreadClick = {},
                 )
@@ -81,9 +81,9 @@ class ThreadListScreenTest {
         onNodeWithContentDescription("検索").performClick()
         assertEquals(
             listOf(
-                ThreadListEvent.OpenSortSheet,
-                ThreadListEvent.Refresh,
-                ThreadListEvent.OpenSearch,
+                BoardEvent.OpenSortSheet,
+                BoardEvent.Refresh,
+                BoardEvent.OpenSearch,
             ),
             events,
         )
@@ -91,11 +91,11 @@ class ThreadListScreenTest {
 
     @Test
     fun activeSearchShowsFieldAndEmitsQueryAndClose() = runComposeUiTest {
-        val events = mutableListOf<ThreadListEvent>()
+        val events = mutableListOf<BoardEvent>()
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(
+                BoardScreen(
+                    state = BoardUiState(
                         title = "ニュース速報+",
                         threads = listOf(first),
                         isSearchActive = true,
@@ -109,17 +109,17 @@ class ThreadListScreenTest {
         onNodeWithTag("bbs-search-field").performTextInput("ニュース")
         onNodeWithContentDescription("検索を閉じる").performClick()
 
-        assertEquals(ThreadListEvent.SearchQueryChanged("ニュース"), events.first())
-        assertEquals(ThreadListEvent.CloseSearch, events.last())
+        assertEquals(BoardEvent.SearchQueryChanged("ニュース"), events.first())
+        assertEquals(BoardEvent.CloseSearch, events.last())
     }
 
     @Test
     fun sortSheetSelectsKeyAndDisablesOrderForDefault() = runComposeUiTest {
-        val events = mutableListOf<ThreadListEvent>()
+        val events = mutableListOf<BoardEvent>()
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(
+                BoardScreen(
+                    state = BoardUiState(
                         title = "ニュース速報+",
                         threads = listOf(first, second),
                         showSortSheet = true,
@@ -134,16 +134,16 @@ class ThreadListScreenTest {
 
         onNodeWithContentDescription("降順").assertIsNotEnabled()
         onNodeWithText("勢い").performClick()
-        assertEquals(listOf<ThreadListEvent>(ThreadListEvent.SortKeySelected(ThreadSortKey.MOMENTUM)), events)
+        assertEquals(listOf<BoardEvent>(BoardEvent.SortKeySelected(ThreadSortKey.MOMENTUM)), events)
     }
 
     @Test
     fun sortSheetTogglesOrderForNonDefaultSort() = runComposeUiTest {
-        val events = mutableListOf<ThreadListEvent>()
+        val events = mutableListOf<BoardEvent>()
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(
+                BoardScreen(
+                    state = BoardUiState(
                         title = "ニュース速報+",
                         threads = listOf(first, second),
                         showSortSheet = true,
@@ -157,17 +157,17 @@ class ThreadListScreenTest {
         }
 
         onNodeWithContentDescription("昇順").performClick()
-        assertEquals(listOf<ThreadListEvent>(ThreadListEvent.ToggleSortOrder), events)
+        assertEquals(listOf<BoardEvent>(BoardEvent.ToggleSortOrder), events)
     }
 
     @Test
     fun showsLoadingEmptyAndErrorStates() = runComposeUiTest {
         var state by mutableStateOf(
-            ThreadListUiState(title = "板", isLoading = true),
+            BoardUiState(title = "板", isLoading = true),
         )
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
+                BoardScreen(
                     state = state,
                     onEvent = {},
                     onThreadClick = {},
@@ -176,11 +176,11 @@ class ThreadListScreenTest {
         }
         onNodeWithTag("thread-list-loading").assertIsDisplayed()
 
-        state = ThreadListUiState(title = "板")
+        state = BoardUiState(title = "板")
         waitForIdle()
         onNodeWithTag("thread-list-empty").assertIsDisplayed()
 
-        state = ThreadListUiState(title = "板", errorMessage = "一覧を取得できません")
+        state = BoardUiState(title = "板", errorMessage = "一覧を取得できません")
         waitForIdle()
         onNodeWithText("一覧を取得できません").assertIsDisplayed()
         onNodeWithText("再試行").assertIsDisplayed()
@@ -188,11 +188,11 @@ class ThreadListScreenTest {
 
     @Test
     fun keepsThreadsWhenRefreshFailsAndReportsRetry() = runComposeUiTest {
-        val events = mutableListOf<ThreadListEvent>()
+        val events = mutableListOf<BoardEvent>()
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(
+                BoardScreen(
+                    state = BoardUiState(
                         title = "板",
                         threads = listOf(first),
                         errorMessage = "更新に失敗しました",
@@ -206,7 +206,7 @@ class ThreadListScreenTest {
         onNodeWithText("ニュース速報のスレ").assertIsDisplayed()
         onNodeWithText("更新に失敗しました").assertIsDisplayed()
         onNodeWithText("再試行").performClick()
-        assertEquals(listOf<ThreadListEvent>(ThreadListEvent.Refresh), events)
+        assertEquals(listOf<BoardEvent>(BoardEvent.Refresh), events)
     }
 
     @Test
@@ -215,8 +215,8 @@ class ThreadListScreenTest {
         val newThread = second.copy(isNew = true)
         setContent {
             MaterialTheme(colorScheme = slevoLightColorScheme()) {
-                ThreadListScreen(
-                    state = ThreadListUiState(title = "板", threads = listOf(visited, newThread)),
+                BoardScreen(
+                    state = BoardUiState(title = "板", threads = listOf(visited, newThread)),
                     onEvent = {},
                     onThreadClick = {},
                 )

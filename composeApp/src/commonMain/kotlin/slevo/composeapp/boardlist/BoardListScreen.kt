@@ -1,4 +1,4 @@
-package slevo.composeapp.board
+package slevo.composeapp.boardlist
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

@@ -1,4 +1,4 @@
-package slevo.composeapp.threadlist
+package slevo.composeapp.board
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,15 +74,15 @@ import slevo.thread.ThreadListItem
 import kotlin.math.sqrt
 
 /**
- * スレ一覧画面の全体を描画する。
+ * 板画面の全体を描画する。
  *
- * ヘッダー、戻る、検索モードと検索バー、並び替えボトムシート、更新、読み込み中・空・エラー表示を含む。
+ * タイトル、戻る、検索モードと検索バー、並び替えボトムシート、更新、読み込み中・空・エラー表示を含む。
  * Androidのタブやジェスチャー、スクロールバーなど、プラットフォーム固有の表示はスロットから重ねる。
  */
 @Composable
-fun ThreadListScreen(
-    state: ThreadListUiState,
-    onEvent: (ThreadListEvent) -> Unit,
+fun BoardScreen(
+    state: BoardUiState,
+    onEvent: (BoardEvent) -> Unit,
     onThreadClick: (ThreadListItem) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
@@ -113,7 +113,7 @@ fun ThreadListScreen(
         BbsScreenAction(
             icon = Icons.AutoMirrored.Outlined.Sort,
             contentDescription = sortLabel,
-            onClick = { onEvent(ThreadListEvent.OpenSortSheet) },
+            onClick = { onEvent(BoardEvent.OpenSortSheet) },
         )
     }
 
@@ -122,14 +122,14 @@ fun ThreadListScreen(
         modifier = modifier,
         showBottomBar = showBottomBar,
         onBack = onBack,
-        onRefresh = { onEvent(ThreadListEvent.Refresh) },
+        onRefresh = { onEvent(BoardEvent.Refresh) },
         isRefreshing = state.isLoading,
         titleTextAlign = TextAlign.Center,
         isSearchActive = state.isSearchActive,
         searchQuery = state.searchQuery,
-        onSearchQueryChange = { onEvent(ThreadListEvent.SearchQueryChanged(it)) },
-        onSearchClick = { onEvent(ThreadListEvent.OpenSearch) },
-        onCloseSearch = { onEvent(ThreadListEvent.CloseSearch) },
+        onSearchQueryChange = { onEvent(BoardEvent.SearchQueryChanged(it)) },
+        onSearchClick = { onEvent(BoardEvent.OpenSearch) },
+        onCloseSearch = { onEvent(BoardEvent.CloseSearch) },
         actions = listOf(sortAction),
         contentPadding = contentPadding,
     ) {
@@ -147,7 +147,7 @@ fun ThreadListScreen(
             state.errorMessage != null && state.threads.isEmpty() -> {
                 ThreadListError(
                     message = state.errorMessage,
-                    onRetry = { onEvent(ThreadListEvent.Retry) },
+                    onRetry = { onEvent(BoardEvent.Retry) },
                     modifier = Modifier.padding(listContentPadding),
                 )
             }
@@ -170,7 +170,7 @@ fun ThreadListScreen(
                     if (state.errorMessage != null) {
                         ThreadListRefreshError(
                             message = state.errorMessage,
-                            onRetry = { onEvent(ThreadListEvent.Refresh) },
+                            onRetry = { onEvent(BoardEvent.Refresh) },
                             modifier = Modifier.padding(
                                 top = contentPadding.calculateTopPadding(),
                             ),
@@ -196,9 +196,9 @@ fun ThreadListScreen(
         ThreadSortSheet(
             sortKey = state.sortKey,
             isSortAscending = state.isSortAscending,
-            onDismissRequest = { onEvent(ThreadListEvent.CloseSortSheet) },
-            onSortKeySelected = { onEvent(ThreadListEvent.SortKeySelected(it)) },
-            onToggleSortOrder = { onEvent(ThreadListEvent.ToggleSortOrder) },
+            onDismissRequest = { onEvent(BoardEvent.CloseSortSheet) },
+            onSortKeySelected = { onEvent(BoardEvent.SortKeySelected(it)) },
+            onToggleSortOrder = { onEvent(BoardEvent.ToggleSortOrder) },
         )
     }
 }
@@ -556,10 +556,10 @@ private fun ThreadSortSheetContent(
 
 @Preview
 @Composable
-private fun ThreadListScreenPreview() {
+private fun BoardScreenPreview() {
     MaterialTheme(colorScheme = slevoLightColorScheme()) {
-        ThreadListScreen(
-            state = ThreadListUiState(
+        BoardScreen(
+            state = BoardUiState(
                 title = "ニュース速報+",
                 threads = listOf(
                     ThreadListItem("1700000001", "スレッドタイトル 1", 23, momentum = 3.5),

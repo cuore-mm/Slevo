@@ -1,4 +1,4 @@
-package slevo.composeapp.threadlist
+package slevo.composeapp.board
 
 import com.websarva.wings.android.slevo.ui.board.state.ThreadSortKey
 import kotlinx.coroutines.CompletableDeferred
@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 /** スレ一覧の取得、失敗、再試行、検索、並べ替えの状態遷移を確認する。 */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ThreadListControllerTest {
+class BoardControllerTest {
     private val news = ThreadListItem("1700000001", "ニュース速報のスレ", 23, momentum = 1.5)
     private val chat = ThreadListItem("1700000002", "雑談スレ", 12, momentum = 3.5)
     private val special = ThreadListItem("5000000000", "案内スレ", 999, momentum = 9.9)
@@ -24,7 +24,7 @@ class ThreadListControllerTest {
     @Test
     fun loadsThreadsAndKeepsTitle() = runTest {
         var calls = 0
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository {
                 calls++
                 listOf(news, chat)
@@ -46,7 +46,7 @@ class ThreadListControllerTest {
     @Test
     fun exposesFailureAndRetriesFromErrorState() = runTest {
         var calls = 0
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository {
                 calls++
                 if (calls == 1) error("subject.txtを取得できません") else listOf(news)
@@ -57,7 +57,7 @@ class ThreadListControllerTest {
         assertEquals("subject.txtを取得できません", controller.state.value.errorMessage)
         assertFalse(controller.state.value.isLoading)
 
-        controller.onEvent(ThreadListEvent.Retry)
+        controller.onEvent(BoardEvent.Retry)
         advanceUntilIdle()
         assertEquals(listOf(news), controller.state.value.threads)
         assertNull(controller.state.value.errorMessage)
@@ -67,7 +67,7 @@ class ThreadListControllerTest {
     @Test
     fun keepsExistingThreadsWhenRefreshFails() = runTest {
         var calls = 0
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository {
                 calls++
                 if (calls == 2) error("更新に失敗しました") else listOf(news)
@@ -76,7 +76,7 @@ class ThreadListControllerTest {
         )
         advanceUntilIdle()
 
-        controller.onEvent(ThreadListEvent.Refresh)
+        controller.onEvent(BoardEvent.Refresh)
         advanceUntilIdle()
 
         val failed = controller.state.value
@@ -84,7 +84,7 @@ class ThreadListControllerTest {
         assertEquals("更新に失敗しました", failed.errorMessage)
         assertFalse(failed.isLoading)
 
-        controller.onEvent(ThreadListEvent.Retry)
+        controller.onEvent(BoardEvent.Retry)
         advanceUntilIdle()
         assertEquals(listOf(news), controller.state.value.threads)
         assertNull(controller.state.value.errorMessage)
@@ -95,7 +95,7 @@ class ThreadListControllerTest {
     fun ignoresRefreshWhileLoading() = runTest {
         val response = CompletableDeferred<List<ThreadListItem>>()
         var calls = 0
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository {
                 calls++
                 response.await()
@@ -105,7 +105,7 @@ class ThreadListControllerTest {
         runCurrent()
         assertEquals(1, calls)
 
-        controller.onEvent(ThreadListEvent.Refresh)
+        controller.onEvent(BoardEvent.Refresh)
         runCurrent()
         assertEquals(1, calls)
         assertTrue(controller.state.value.isLoading)
@@ -118,19 +118,19 @@ class ThreadListControllerTest {
 
     @Test
     fun opensAndClosesSearchAndFiltersByTitle() = runTest {
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository { listOf(news, chat) },
             scope = this,
         )
         advanceUntilIdle()
 
-        controller.onEvent(ThreadListEvent.OpenSearch)
+        controller.onEvent(BoardEvent.OpenSearch)
         assertTrue(controller.state.value.isSearchActive)
 
-        controller.onEvent(ThreadListEvent.SearchQueryChanged("にゅーす"))
+        controller.onEvent(BoardEvent.SearchQueryChanged("にゅーす"))
         assertEquals(listOf(news), controller.state.value.threads)
 
-        controller.onEvent(ThreadListEvent.CloseSearch)
+        controller.onEvent(BoardEvent.CloseSearch)
         val closed = controller.state.value
         assertFalse(closed.isSearchActive)
         assertEquals("", closed.searchQuery)
@@ -139,35 +139,35 @@ class ThreadListControllerTest {
 
     @Test
     fun sortsBySelectedKeyAndTogglesOrderForNonDefaultSort() = runTest {
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository { listOf(news, special, chat) },
             scope = this,
         )
         advanceUntilIdle()
 
-        controller.onEvent(ThreadListEvent.OpenSortSheet)
+        controller.onEvent(BoardEvent.OpenSortSheet)
         assertTrue(controller.state.value.showSortSheet)
 
-        controller.onEvent(ThreadListEvent.SortKeySelected(ThreadSortKey.MOMENTUM))
+        controller.onEvent(BoardEvent.SortKeySelected(ThreadSortKey.MOMENTUM))
         assertEquals(listOf(chat, news, special), controller.state.value.threads)
 
-        controller.onEvent(ThreadListEvent.ToggleSortOrder)
+        controller.onEvent(BoardEvent.ToggleSortOrder)
         assertTrue(controller.state.value.isSortAscending)
         assertEquals(listOf(news, chat, special), controller.state.value.threads)
 
-        controller.onEvent(ThreadListEvent.CloseSortSheet)
+        controller.onEvent(BoardEvent.CloseSortSheet)
         assertFalse(controller.state.value.showSortSheet)
     }
 
     @Test
     fun ignoresSortOrderToggleForDefaultSort() = runTest {
-        val controller = ThreadListController(
+        val controller = BoardController(
             repository = ThreadListRepository { listOf(news, chat) },
             scope = this,
         )
         advanceUntilIdle()
 
-        controller.onEvent(ThreadListEvent.ToggleSortOrder)
+        controller.onEvent(BoardEvent.ToggleSortOrder)
 
         assertFalse(controller.state.value.isSortAscending)
         assertEquals(listOf(news, chat), controller.state.value.threads)

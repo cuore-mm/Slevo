@@ -1,4 +1,4 @@
-package slevo.composeapp.board
+package slevo.composeapp.boardlist
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
