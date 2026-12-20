@@ -1,13 +1,19 @@
 package com.websarva.wings.android.slevo.ui.board.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,12 +24,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
+import com.websarva.wings.android.slevo.ui.common.FeedbackTooltipIconButton
 import com.websarva.wings.android.slevo.ui.common.TabDestinationAction
 import com.websarva.wings.android.slevo.ui.common.TabDestinationIconButton
 import com.websarva.wings.android.slevo.ui.common.TabDestinationPosition
-import com.websarva.wings.android.slevo.ui.common.TabTitleCard
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
+import com.websarva.wings.android.slevo.ui.theme.bookmarkColor
 import slevo.composeapp.screen.BbsBottomBar
+import slevo.composeapp.screen.BbsBottomBarTitleCard
 import slevo.composeapp.screen.BbsScreenAction
 
 /**
@@ -42,21 +50,71 @@ fun BoardTabTitleCard(
     onBookmarkClick: (BoardTabInfo) -> Unit,
     onRefreshClick: (BoardTabInfo) -> Unit,
 ) {
-    TabTitleCard(
-        modifier = modifier.fillMaxHeight(),
+    val bookmarkLabel = stringResource(R.string.bookmark)
+    val tintColor = uiState.bookmarkStatusState.selectedGroup?.colorName
+        ?.let { colorName -> bookmarkColor(colorName) }
+        ?: LocalContentColor.current
+    BbsBottomBarTitleCard(
         title = uiState.boardInfo.name,
-        bookmarkState = uiState.bookmarkStatusState,
-        onTitleClick = { onTitleClick(tab) },
-        onTitleLongClick = { onTitleLongClick(tab) },
-        onBookmarkClick = { onBookmarkClick(tab) },
-        onRefreshClick = { onRefreshClick(tab) },
+        modifier = modifier.fillMaxHeight(),
+        actionsProgress = actionProgress,
         titleStyle = MaterialTheme.typography.titleMedium,
         titleTextAlign = TextAlign.Center,
         titleFontWeight = FontWeight.Bold,
         titleMaxLines = 1,
-        actionsProgress = actionProgress,
         isLoading = uiState.isLoading,
         loadProgress = uiState.loadProgress,
+        leadingAction = { enabled ->
+            FeedbackTooltipIconButton(
+                tooltipText = bookmarkLabel,
+                showTooltipHost = enabled,
+                onClick = {
+                    if (enabled) {
+                        onBookmarkClick(tab)
+                    }
+                },
+            ) {
+                if (uiState.bookmarkStatusState.isBookmarked) {
+                    Box {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = tintColor,
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.StarOutline,
+                            contentDescription = bookmarkLabel,
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.StarOutline,
+                        contentDescription = bookmarkLabel,
+                    )
+                }
+            }
+        },
+        refreshAction = { enabled ->
+            val refreshLabel = stringResource(R.string.refresh)
+            FeedbackTooltipIconButton(
+                tooltipText = refreshLabel,
+                showTooltipHost = enabled,
+                onClick = {
+                    if (enabled) {
+                        onRefreshClick(tab)
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = refreshLabel,
+                )
+            }
+        },
+        onTitleClick = { onTitleClick(tab) },
+        onTitleLongClick = { onTitleLongClick(tab) },
+        onClickLabel = stringResource(R.string.open_tablist),
+        onLongClickLabel = stringResource(R.string.show_details),
     )
 }
 

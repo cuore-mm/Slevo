@@ -42,16 +42,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import slevo.composeapp.generated.resources.Res
-import slevo.composeapp.generated.resources.back
 import slevo.composeapp.generated.resources.clear_search
 import slevo.composeapp.generated.resources.close_search
 import slevo.composeapp.generated.resources.search_in_board
@@ -130,7 +127,7 @@ fun BbsBottomBar(
                 if (titleContent != null) {
                     titleContent(Modifier.weight(1f).fillMaxHeight())
                 } else {
-                    BbsBottomBarTitle(
+                    BbsBottomBarTitleCard(
                         title = title,
                         onBack = onBack,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -189,45 +186,6 @@ fun BbsBottomBar(
                     }
                 }
             }
-        }
-    }
-}
-
-/** ボトムバー左側のタイトルカード相当の表示を、戻る操作とタイトルで構成する。 */
-@Composable
-private fun BbsBottomBarTitle(
-    title: String,
-    onBack: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = ArrowBackIosCentered,
-                        contentDescription = stringResource(Res.string.back),
-                    )
-                }
-            }
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

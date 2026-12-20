@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -18,7 +17,6 @@ import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import slevo.composeapp.generated.resources.Res
-import slevo.composeapp.generated.resources.refresh
 import slevo.composeapp.generated.resources.search
 import slevo.composeapp.generated.resources.search_in_board
 
@@ -76,15 +74,6 @@ fun BbsScreenFrame(
     // --- Bottom bar and body ---
     val bottomBarActions = buildList {
         addAll(actions)
-        if (onRefresh != null) {
-            add(
-                BbsScreenAction(
-                    icon = Icons.Outlined.Refresh,
-                    contentDescription = stringResource(Res.string.refresh),
-                    onClick = onRefresh,
-                ),
-            )
-        }
         if (onSearchClick != null) {
             add(
                 BbsScreenAction(
@@ -102,6 +91,15 @@ fun BbsScreenFrame(
                 actions = bottomBarActions,
                 title = title,
                 onBack = onBack,
+                titleContent = { titleModifier ->
+                    BbsBottomBarTitleCard(
+                        title = title,
+                        modifier = titleModifier,
+                        onBack = onBack,
+                        onRefreshClick = onRefresh,
+                        isLoading = isRefreshing,
+                    )
+                },
                 isSearchActive = isSearchActive,
                 searchQuery = searchQuery,
                 searchPlaceholder = searchPlaceholder,

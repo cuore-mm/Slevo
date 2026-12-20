@@ -17,10 +17,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextAlign
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.BoardInfo
-import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
 import com.websarva.wings.android.slevo.ui.board.components.BoardTabTitleCard
 import com.websarva.wings.android.slevo.ui.board.components.BoardToolBar
 import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
@@ -233,19 +231,31 @@ class TabToolBarTest {
         var titleLongClickCount = 0
         var bookmarkClickCount = 0
         var refreshClickCount = 0
+        val tab = BoardTabInfo(
+            boardId = 1L,
+            boardName = "板のタイトル",
+            boardUrl = "https://example.com/board/",
+            serviceName = "example",
+        )
+        val uiState = BoardUiState(
+            boardInfo = BoardInfo(
+                boardId = tab.boardId,
+                name = tab.boardName,
+                url = tab.boardUrl,
+            ),
+        )
 
         composeRule.setContent {
             MaterialTheme {
-                TabTitleCard(
+                BoardTabTitleCard(
                     modifier = Modifier.testTag("title-card"),
-                    title = "タイトル",
-                    bookmarkState = BookmarkStatusState(),
+                    tab = tab,
+                    uiState = uiState,
+                    actionProgress = 1f,
                     onTitleClick = { titleClickCount++ },
                     onTitleLongClick = { titleLongClickCount++ },
                     onBookmarkClick = { bookmarkClickCount++ },
                     onRefreshClick = { refreshClickCount++ },
-                    titleStyle = MaterialTheme.typography.titleSmall,
-                    titleTextAlign = TextAlign.Start,
                 )
             }
         }

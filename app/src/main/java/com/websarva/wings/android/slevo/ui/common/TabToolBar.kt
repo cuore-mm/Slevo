@@ -1,9 +1,7 @@
 package com.websarva.wings.android.slevo.ui.common
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,25 +19,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Create
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,18 +41,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.websarva.wings.android.slevo.R
-import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
-import com.websarva.wings.android.slevo.ui.theme.bookmarkColor
+import slevo.composeapp.screen.BbsBottomBarTitleCard
 
 /**
  * タブ型ボトムバーに並べる単体アクションの表示情報を保持する。
@@ -95,7 +83,6 @@ enum class TabDestinationPosition {
     End,
 }
 
-private const val CollapsedTitleScale = 0.85f
 private const val IconEnableThreshold = 0.5f
 private val ExpandedHeight = 108.dp
 private val CollapsedHeight = 56.dp
@@ -105,12 +92,6 @@ private val ActionRowSpacing = 4.dp
 private val SideSlotMaxWidth = 48.dp
 private val ActionRowTranslation = 24.dp
 private val CollapsedIconTranslation = 8.dp
-private val ExpandedIconTranslation = 6.dp
-private val CollapsedTitleFontWeight = FontWeight.Medium
-private val CollapsedTitleHorizontalPadding = 12.dp
-private val ExpandedTitleHorizontalPadding = 0.dp
-private val CollapsedTitleVerticalPadding = 8.dp
-private val ExpandedTitleVerticalPadding = 0.dp
 
 /**
  * TabToolBar のレイアウト計算結果をまとめて保持する。
@@ -125,23 +106,6 @@ data class TabToolBarLayoutState(
     val actionTranslationPx: Float,
     val collapsedTranslationPx: Float,
     val collapsedIconEnabled: Boolean,
-)
-
-/**
- * タイトルカード内部の表示計算結果を保持する。
- *
- * カード内アクション枠、文字レイアウト、展開時の操作可否をToolbar本体から分離して管理する。
- */
-private data class TabTitleCardLayoutState(
-    val clampedProgress: Float,
-    val cardSideSlotWidth: Dp,
-    val titleFontSize: TextUnit,
-    val titleFontWeight: FontWeight,
-    val titleMaxLines: Int,
-    val titleHorizontalPadding: Dp,
-    val titleVerticalPadding: Dp,
-    val expandedTranslationPx: Float,
-    val expandedIconEnabled: Boolean,
 )
 
 /**
@@ -183,69 +147,6 @@ fun rememberTabToolBarLayoutState(
         actionTranslationPx = actionTranslationPx,
         collapsedTranslationPx = collapsedTranslationPx,
         collapsedIconEnabled = collapsedIconEnabled,
-    )
-}
-
-/**
- * タイトルカードの表示補間に使うレイアウト値を計算する。
- *
- * 縮退率とタイトルの文字設定から、カード内の操作枠・文字サイズ・余白を導出する。
- */
-@Composable
-private fun rememberTabTitleCardLayoutState(
-    actionsProgress: Float,
-    titleStyle: TextStyle,
-    titleFontWeight: FontWeight,
-    titleMaxLines: Int,
-): TabTitleCardLayoutState {
-    // --- Progress and action slot ---
-    val clampedProgress = actionsProgress.coerceIn(0f, 1f)
-    val collapsedAlpha = 1f - clampedProgress
-    val cardSideSlotWidth by animateDpAsState(
-        targetValue = SideSlotMaxWidth * clampedProgress,
-        label = "ExpandedCardSideSlotWidth",
-    )
-
-    // --- Typography ---
-    val baseFontSize = if (titleStyle.fontSize != TextUnit.Unspecified) {
-        titleStyle.fontSize
-    } else {
-        MaterialTheme.typography.titleSmall.fontSize
-    }
-    val collapsedFontSize = baseFontSize * CollapsedTitleScale
-    val titleFontSize = lerp(baseFontSize, collapsedFontSize, collapsedAlpha)
-    val resolvedTitleFontWeight = if (collapsedAlpha > 0f) {
-        CollapsedTitleFontWeight
-    } else {
-        titleFontWeight
-    }
-    val resolvedTitleMaxLines = if (collapsedAlpha > 0f) 1 else titleMaxLines
-    val titleHorizontalPadding = lerp(
-        ExpandedTitleHorizontalPadding,
-        CollapsedTitleHorizontalPadding,
-        collapsedAlpha,
-    )
-    val titleVerticalPadding = lerp(
-        ExpandedTitleVerticalPadding,
-        CollapsedTitleVerticalPadding,
-        collapsedAlpha,
-    )
-
-    // --- Translation and threshold ---
-    val density = LocalDensity.current
-    val expandedTranslationPx = with(density) { ExpandedIconTranslation.toPx() }
-    val expandedIconEnabled = clampedProgress > IconEnableThreshold
-
-    return TabTitleCardLayoutState(
-        clampedProgress = clampedProgress,
-        cardSideSlotWidth = cardSideSlotWidth,
-        titleFontSize = titleFontSize,
-        titleFontWeight = resolvedTitleFontWeight,
-        titleMaxLines = resolvedTitleMaxLines,
-        titleHorizontalPadding = titleHorizontalPadding,
-        titleVerticalPadding = titleVerticalPadding,
-        expandedTranslationPx = expandedTranslationPx,
-        expandedIconEnabled = expandedIconEnabled,
     )
 }
 
@@ -373,141 +274,6 @@ private fun TabToolBarHeader(
 }
 
 /**
- * タブのタイトル・ブックマーク・更新操作とロード進捗を一枚のカードとして描画する。
- *
- * `actionsProgress` に応じたカード内レイアウトを共有し、Pagerから渡されたModifier全体へ
- * 平行移動を適用できるようにする。
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun TabTitleCard(
-    modifier: Modifier = Modifier,
-    title: String,
-    bookmarkState: BookmarkStatusState,
-    onTitleClick: () -> Unit,
-    onTitleLongClick: () -> Unit,
-    onBookmarkClick: () -> Unit,
-    onRefreshClick: () -> Unit,
-    titleStyle: TextStyle,
-    titleTextAlign: TextAlign,
-    titleFontWeight: FontWeight = FontWeight.Bold,
-    titleMaxLines: Int = 2,
-    actionsProgress: Float = 1f,
-    isLoading: Boolean = false,
-    loadProgress: Float = 0f,
-) {
-    val shape = MaterialTheme.shapes.largeIncreased
-    // --- Layout state ---
-    val layoutState = rememberTabTitleCardLayoutState(
-        actionsProgress = actionsProgress,
-        titleStyle = titleStyle,
-        titleFontWeight = titleFontWeight,
-        titleMaxLines = titleMaxLines,
-    )
-
-    // --- Card content ---
-    Card(
-        modifier = modifier
-            .clip(shape)
-            .combinedClickable(
-                onClickLabel = stringResource(R.string.open_tablist),
-                onLongClickLabel = stringResource(R.string.show_details),
-                onClick = onTitleClick,
-                onLongClick = onTitleLongClick,
-            ),
-        shape = shape,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .animateContentSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ExpandedCardAction(
-                    slotWidth = layoutState.cardSideSlotWidth,
-                    alpha = layoutState.clampedProgress,
-                    translationY = layoutState.expandedTranslationPx,
-                    enabled = layoutState.expandedIconEnabled,
-                    tooltipText = stringResource(R.string.bookmark),
-                    onClick = onBookmarkClick,
-                ) {
-                    if (bookmarkState.isBookmarked) {
-                        val tintColor =
-                            bookmarkState.selectedGroup?.colorName?.let { bookmarkColor(it) }
-                                ?: LocalContentColor.current
-                        Box {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                tint = tintColor,
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.StarOutline,
-                                contentDescription = stringResource(R.string.bookmark),
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.StarOutline,
-                            contentDescription = stringResource(R.string.bookmark),
-                        )
-                    }
-                }
-
-                Text(
-                    text = title,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(
-                            horizontal = layoutState.titleHorizontalPadding,
-                            vertical = layoutState.titleVerticalPadding,
-                        )
-                        .animateContentSize(),
-                    fontWeight = layoutState.titleFontWeight,
-                    style = titleStyle.copy(fontSize = layoutState.titleFontSize),
-                    maxLines = layoutState.titleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = titleTextAlign,
-                )
-
-                ExpandedCardAction(
-                    slotWidth = layoutState.cardSideSlotWidth,
-                    alpha = layoutState.clampedProgress,
-                    translationY = layoutState.expandedTranslationPx,
-                    enabled = layoutState.expandedIconEnabled,
-                    tooltipText = stringResource(R.string.refresh),
-                    onClick = onRefreshClick,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.refresh),
-                    )
-                }
-            }
-
-            // --- Loading progress ---
-            if (isLoading) {
-                LinearProgressIndicator(
-                    progress = { loadProgress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = ProgressIndicatorDefaults.linearColor,
-                    trackColor = ProgressIndicatorDefaults.linearTrackColor,
-                    strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
-                )
-            }
-        }
-    }
-}
-
-/**
  * タイトルカード外に置く画面種別切替ボタンを描画する。
  *
  * アイコンの下に短い可視ラベルを表示し、Tooltipは使用しない。disabled時は遷移先の
@@ -601,47 +367,6 @@ private fun CollapsedSideAction(
 }
 
 /**
- * タイトルカード内の展開アイコンを描画する。
- *
- * 展開率に応じた透過と移動を適用し、閾値未満では押下を抑止する。
- * スロット幅を維持してタイトル領域の伸縮を滑らかにする。
- */
-@Composable
-private fun ExpandedCardAction(
-    slotWidth: Dp,
-    alpha: Float,
-    translationY: Float,
-    enabled: Boolean,
-    tooltipText: String,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    Box(
-        modifier = Modifier.width(slotWidth),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (alpha > 0f) {
-            FeedbackTooltipIconButton(
-                modifier = Modifier.graphicsLayer {
-                    this.alpha = alpha
-                    this.translationY = (1f - alpha) * translationY
-                },
-                tooltipText = tooltipText,
-                showTooltipHost = enabled,
-                onClick = {
-                    // Guard: 縮退中は誤タップを避ける。
-                    if (enabled) {
-                        onClick()
-                    }
-                },
-            ) {
-                icon()
-            }
-        }
-    }
-}
-
-/**
  * 下段のアクションボタン群を描画する。
  *
  * 展開率に応じて透過と移動を適用し、タイトルカードの下に並べる。
@@ -703,17 +428,21 @@ private fun TabToolBarPreviewTitleContent(
     modifier: Modifier,
     actionsProgress: Float,
 ) {
-    TabTitleCard(
+    BbsBottomBarTitleCard(
         modifier = modifier,
         title = "共通Toolbarのタイトル",
-        bookmarkState = BookmarkStatusState(),
-        onTitleClick = {},
-        onTitleLongClick = {},
-        onBookmarkClick = {},
-        onRefreshClick = {},
+        actionsProgress = actionsProgress,
         titleStyle = MaterialTheme.typography.titleSmall,
         titleTextAlign = TextAlign.Start,
-        actionsProgress = actionsProgress,
+        onTitleClick = {},
+        onTitleLongClick = {},
+        leadingAction = {
+            Icon(
+                imageVector = Icons.Outlined.StarOutline,
+                contentDescription = "ブックマーク",
+            )
+        },
+        onRefreshClick = {},
     )
 }
 
