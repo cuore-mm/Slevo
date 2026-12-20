@@ -106,16 +106,18 @@ Navigation 3はiOSだけに導入し、AndroidのNavigation 2とは共有して�
 
 ## 段階1 単位3（スレ一覧）の実装結果（2026年12月20日）
 
-共通の画面枠 `BbsScreenFrame` とスレ一覧画面 `ThreadListScreen`、`ThreadListController` を `composeApp/commonMain` に実装した。`shared` にはスレ一覧のモデル・Repository契約・`subject.txt` 由来のメタ情報変換、検索と並べ替えの共通処理を追加した。
+共通の画面枠 `BbsScreenFrame` とボトムバー `BbsBottomBar`、スレ一覧画面 `ThreadListScreen`、`ThreadListController` を `composeApp/commonMain` に実装した。`shared` にはスレ一覧のモデル・Repository契約・`subject.txt` 由来のメタ情報変換、検索と並べ替えの共通処理を追加した。
 
-Androidは既存の `BoardRouteViewModel`、タブ、NG、既読・新着、ジェスチャー、スクロールバー、長押しシートをアダプタとして残し、`BoardScreen` と旧 `SortBottomSheet` を共有画面へ置き換えて削除した。読み込み失敗は共有画面のエラー表示と再試行へ接続し、表示済み一覧を保持した更新失敗も共有画面で扱う。
+ボトムバーは両OSで同じ部品を使う。iOSはタイトル・戻る・並び替え・更新・検索と検索バーを渡し、Androidは既存のタブ用タイトルカード、Pager操作用の修飾子、4つの操作（並び替え・検索・スレッド作成・その他）、画面種別ボタン、音声入力をアダプタとして渡す。
+
+Androidは `BbsRouteScaffold` のタブ・Pager・タイトルカード・スワイプ・共有遷移を残し、`BoardToolBar` を共有ボトムバーへの薄いアダプタにした。既存のNG、既読・新着、ジェスチャー、スクロールバー、長押しシートはアダプタとして残し、旧 `BoardScreen` と旧 `SortBottomSheet` を共有画面へ置き換えて削除した。読み込み失敗は共有画面のエラー表示と再試行へ接続し、表示済み一覧を保持した更新失敗も共有画面で扱う。
 
 iOSはNavigation 3のルートに `ThreadListRoute` を追加し、選択した板の実際の `subject.txt` をKtor Darwinと共有パーサーで取得する。検索バー、並べ替えボトムシート、更新、プル更新、エラーと再試行を実装し、検索・並べ替え・スクロール位置はアプリ起動中の画面履歴で保持する。
 
 ### 確認結果
 
 - Androidの `assembleDebug` と既存単体テスト1059件が成功した。
-- `shared` のJVMテスト19件・iOSシミュレーター22件、`composeApp` のJVMテスト34件・iOSシミュレーター37件、`verifyApp` のiOSシミュレーター3件が成功した。
+- `shared` のJVMテスト19件・iOSシミュレーター22件、`composeApp` のJVMテスト37件・iOSシミュレーター40件、`verifyApp` のiOSシミュレーター3件が成功した。
 - XcodeのDebugビルド（Xcode 27.2、iOS 27.2のiPhone 18 Proシミュレーター）が成功した。
 - iOSシミュレーターのアプリ本体で、実際の板メニューから `値段ニュース+` を開き、実際の `subject.txt` のスレタイ・日時・勢い・レス数を表示できた。並べ替えシートの表示、画面端スワイプで板一覧へ戻る動作、再度開いたときの状態保持も確認した。
 - Androidエミュレーターで、実際の板のスレ一覧表示、既読・新着表示、並べ替えシート、検索バーの開閉を確認し、クラッシュはなかった。

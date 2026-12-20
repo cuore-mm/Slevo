@@ -8,7 +8,6 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,11 +19,12 @@ import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
 import com.websarva.wings.android.slevo.ui.common.TabDestinationAction
+import com.websarva.wings.android.slevo.ui.common.TabDestinationIconButton
 import com.websarva.wings.android.slevo.ui.common.TabDestinationPosition
 import com.websarva.wings.android.slevo.ui.common.TabTitleCard
-import com.websarva.wings.android.slevo.ui.common.TabToolBar
-import com.websarva.wings.android.slevo.ui.common.TabToolBarAction
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
+import slevo.composeapp.screen.BbsBottomBar
+import slevo.composeapp.screen.BbsScreenAction
 
 /**
  * 板Toolbarに表示するPager連動タイトルカードを構成する。
@@ -61,11 +61,12 @@ fun BoardTabTitleCard(
 }
 
 /**
- * 板画面固有のアクションとタイトル領域を共通TabToolBarへ渡す。
+ * Board固有の操作を共有ボトムバーへ接続するアダプタ。
  *
- * Pager連動中のタイトルカードは呼び出し元から受け取り、「スレ」アクションの内容を共通Toolbarへ渡す。
+ * 並び替え・検索・スレッド作成・その他の操作と、スレッドタブへの画面種別ボタンを共有ボトムバーへ渡す。
+ * Pager連動のタイトルカードは呼び出し元から受け取り、検索モードの切り替えも共有ボトムバーに委ねる。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardToolBar(
     modifier: Modifier = Modifier,
@@ -79,32 +80,36 @@ fun BoardToolBar(
     canOpenThread: Boolean,
     onOpenThreadClick: () -> Unit,
     titleContent: @Composable (Modifier) -> Unit,
+    isSearchActive: Boolean = false,
+    searchQuery: String = "",
+    searchPlaceholder: String = stringResource(R.string.search_in_board),
+    onSearchQueryChange: (String) -> Unit = {},
+    onCloseSearch: () -> Unit = {},
+    searchTrailingContent: (@Composable () -> Unit)? = null,
 ) {
-    // --- Board actions ---
+    // --- Shared bottom bar actions ---
     val actions = listOf(
-        TabToolBarAction(
+        BbsScreenAction(
             icon = Icons.AutoMirrored.Outlined.Sort,
-            contentDescriptionRes = R.string.sort,
+            contentDescription = stringResource(R.string.sort),
             onClick = onSortClick,
         ),
-        TabToolBarAction(
+        BbsScreenAction(
             icon = Icons.Outlined.Search,
-            contentDescriptionRes = R.string.search,
+            contentDescription = stringResource(R.string.search),
             onClick = onSearchClick,
         ),
-        TabToolBarAction(
+        BbsScreenAction(
             icon = Icons.Outlined.Create,
-            contentDescriptionRes = R.string.create_thread,
+            contentDescription = stringResource(R.string.create_thread),
             onClick = onPostClick,
         ),
-        TabToolBarAction(
+        BbsScreenAction(
             icon = Icons.Outlined.Menu,
-            contentDescriptionRes = R.string.other_options,
+            contentDescription = stringResource(R.string.other_options),
             onClick = onMoreClick,
         ),
     )
-
-    // --- Destination action ---
     val destinationAction = TabDestinationAction(
         icon = Icons.Outlined.Forum,
         label = stringResource(R.string.open_thread_screen),
@@ -113,21 +118,36 @@ fun BoardToolBar(
         enabled = canOpenThread,
         onClick = onOpenThreadClick,
     )
+    val destinationContent: @Composable () -> Unit = {
+        TabDestinationIconButton(
+            modifier = destinationModifier.fillMaxHeight(),
+            action = destinationAction,
+        )
+    }
 
-    TabToolBar(
-        modifier = modifier,
-        destinationModifier = destinationModifier,
-        actionsRowModifier = actionsRowModifier,
+    BbsBottomBar(
         actions = actions,
-        onPostClick = onPostClick,
-        postIconContentDescriptionRes = R.string.create_thread,
-        destinationAction = destinationAction,
-        actionsProgress = actionsProgress,
         titleContent = titleContent,
+        leadingContent = if (destinationAction.position == TabDestinationPosition.Start) destinationContent else null,
+        trailingContent = if (destinationAction.position == TabDestinationPosition.End) destinationContent else null,
+        collapsedAction = BbsScreenAction(
+            icon = Icons.Outlined.Create,
+            contentDescription = stringResource(R.string.create_thread),
+            onClick = onPostClick,
+        ),
+        actionsProgress = actionsProgress,
+        actionsRowModifier = actionsRowModifier,
+        isSearchActive = isSearchActive,
+        searchQuery = searchQuery,
+        searchPlaceholder = searchPlaceholder,
+        onSearchQueryChange = onSearchQueryChange,
+        onCloseSearch = onCloseSearch,
+        searchTrailingContent = searchTrailingContent,
+        modifier = modifier,
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true)
 @Composable
 fun BoardToolBarPreview() {

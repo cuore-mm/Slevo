@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -24,7 +27,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.GestureAction
-import com.websarva.wings.android.slevo.ui.bbsroute.BbsRouteBottomBar
 import com.websarva.wings.android.slevo.ui.bbsroute.BbsRouteScaffold
 import com.websarva.wings.android.slevo.ui.bbsroute.TabSelectionResolution
 import com.websarva.wings.android.slevo.ui.board.components.BoardTabTitleCard
@@ -34,8 +36,8 @@ import com.websarva.wings.android.slevo.ui.common.GestureHintOverlay
 import com.websarva.wings.android.slevo.ui.common.PostDialog
 import com.websarva.wings.android.slevo.ui.common.PostDialogMode
 import com.websarva.wings.android.slevo.ui.common.PostingDialog
-import com.websarva.wings.android.slevo.ui.common.SearchBottomBar
 import com.websarva.wings.android.slevo.ui.common.SlevoLazyColumnScrollbar
+import com.websarva.wings.android.slevo.ui.common.VoiceSearchAction
 import com.websarva.wings.android.slevo.ui.common.transition.BbsControllerSharedBoundsKey
 import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerActionsSharedBounds
 import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerSharedBounds
@@ -159,64 +161,78 @@ fun BoardScaffold(
             )
         },
         bottomBar = { tab, uiState, actionProgress, openTabListSheet, controllerModifier, titleContent ->
-            BbsRouteBottomBar(
+            // --- Search mode ---
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val closeSearch: () -> Unit = {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+                routeViewModel.setSearchMode(tab.boardUrl, false)
+            }
+            BackHandler(enabled = uiState.isSearchActive) {
+                closeSearch()
+            }
+            // --- Thread destination action ---
+            val openSelectedThread: () -> Unit = {
+                selectedThread?.let { thread ->
+                    coroutineScope.launch {
+                        val route = tabSessionStore.normalizeThreadRouteForNavigation(
+                            AppRoute.Thread(
+                                threadKey = thread.threadKey,
+                                boardUrl = thread.boardUrl,
+                                boardName = thread.boardName,
+                                boardId = thread.boardId,
+                                threadTitle = thread.title,
+                                resCount = thread.resCount,
+                            ),
+                        )
+                        val index = tabSessionStore.registerAndSelectThreadRoute(route)
+                        if (index >= 0) navController.navigateToThreadScreen(route)
+                    }
+                }
+                Unit
+            }
+            BoardToolBar(
                 modifier = controllerModifier,
-                isSearchMode = uiState.isSearchActive,
-                onCloseSearch = { routeViewModel.setSearchMode(tab.boardUrl, false) },
-                animationLabel = "BoardBottomBarAnimation",
-                searchContent = { modifier, closeSearch ->
-                    SearchBottomBar(
-                        modifier = modifier,
-                        searchInputValue = uiState.searchInputValue,
-                        onSearchInputChange = { routeViewModel.updateSearchInput(tab.boardUrl, it) },
-                        onCloseSearch = closeSearch,
-                        placeholderResId = R.string.search_in_board,
+                destinationModifier = selectedThread?.let { thread ->
+                    Modifier.bbsControllerSharedBounds(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        key = BbsControllerSharedBoundsKey.Thread(thread.id.value),
+                        enabled = true,
+                    )
+                } ?: Modifier,
+                actionsRowModifier = Modifier.bbsControllerActionsSharedBounds(
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
+                onSortClick = { routeViewModel.openSortBottomSheet(tab.boardUrl) },
+                onPostClick = { routeViewModel.postDialogActionsFor(tab.boardUrl).showDialog() },
+                onSearchClick = { routeViewModel.setSearchMode(tab.boardUrl, true) },
+                onMoreClick = { routeViewModel.openMoreSheet(tab.boardUrl) },
+                actionsProgress = if (uiState.isSearchActive) 0f else actionProgress,
+                canOpenThread = selectedThread != null,
+                onOpenThreadClick = openSelectedThread,
+                titleContent = titleContent,
+                isSearchActive = uiState.isSearchActive,
+                searchQuery = uiState.searchQuery,
+                onSearchQueryChange = { query ->
+                    routeViewModel.updateSearchInput(
+                        tab.boardUrl,
+                        TextFieldValue(query, selection = TextRange(query.length)),
                     )
                 },
-                defaultContent = { modifier ->
-                    val openSelectedThread: () -> Unit = {
-                        selectedThread?.let { thread ->
-                            coroutineScope.launch {
-                                val route = tabSessionStore.normalizeThreadRouteForNavigation(
-                                    AppRoute.Thread(
-                                        threadKey = thread.threadKey,
-                                        boardUrl = thread.boardUrl,
-                                        boardName = thread.boardName,
-                                        boardId = thread.boardId,
-                                        threadTitle = thread.title,
-                                        resCount = thread.resCount,
-                                    ),
-                                )
-                                val index = tabSessionStore.registerAndSelectThreadRoute(route)
-                                if (index >= 0) navController.navigateToThreadScreen(route)
-                            }
-                        }
-                        Unit
-                    }
-                    BoardToolBar(
-                        modifier = modifier,
-                        destinationModifier = selectedThread?.let { thread ->
-                            Modifier.bbsControllerSharedBounds(
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                key = BbsControllerSharedBoundsKey.Thread(thread.id.value),
-                                enabled = true,
+                onCloseSearch = closeSearch,
+                searchTrailingContent = {
+                    VoiceSearchAction(
+                        onRecognized = { recognized ->
+                            routeViewModel.updateSearchInput(
+                                tab.boardUrl,
+                                TextFieldValue(recognized, selection = TextRange(recognized.length)),
                             )
-                        } ?: Modifier,
-                        actionsRowModifier = Modifier.bbsControllerActionsSharedBounds(
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        ),
-                        onSortClick = { routeViewModel.openSortBottomSheet(tab.boardUrl) },
-                        onPostClick = { routeViewModel.postDialogActionsFor(tab.boardUrl).showDialog() },
-                        onSearchClick = { routeViewModel.setSearchMode(tab.boardUrl, true) },
-                        onMoreClick = { routeViewModel.openMoreSheet(tab.boardUrl) },
-                        actionsProgress = if (uiState.isSearchActive) 0f else actionProgress,
-                        canOpenThread = selectedThread != null,
-                        onOpenThreadClick = openSelectedThread,
-                        titleContent = titleContent,
+                        },
                     )
-                }
+                },
             )
         },
         content = { tab, uiState, listState, modifier, contentPadding, navController, openTabListSheet, openUrlDialog ->
@@ -336,7 +352,7 @@ fun BoardScaffold(
                     }
                 },
                 modifier = modifier,
-                showScreenHeader = false,
+                showBottomBar = false,
                 contentPadding = contentPadding,
                 listState = listState,
                 listModifier = listGestureModifier,

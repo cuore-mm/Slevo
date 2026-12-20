@@ -82,7 +82,7 @@ fun ThreadListScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onThreadLongClick: ((ThreadListItem) -> Unit)? = null,
-    showScreenHeader: Boolean = true,
+    showBottomBar: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(),
     listState: LazyListState = rememberLazyListState(),
     listModifier: Modifier = Modifier,
@@ -101,7 +101,7 @@ fun ThreadListScreen(
     BbsScreenFrame(
         title = state.title,
         modifier = modifier,
-        showTopBar = showScreenHeader,
+        showBottomBar = showBottomBar,
         onBack = onBack,
         onRefresh = { onEvent(ThreadListEvent.Refresh) },
         isRefreshing = state.isLoading,
