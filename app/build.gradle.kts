@@ -32,7 +32,11 @@ val aboutLibrariesOutputFile = layout.buildDirectory.file(
 
 android {
     namespace = "com.websarva.wings.android.slevo"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.websarva.wings.android.slevo"

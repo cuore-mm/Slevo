@@ -125,3 +125,39 @@ iOSはNavigation 3のルートに `BoardRoute` を追加し、選択した板の
 ### 残る範囲
 
 スレッドを選んだ先のスレ画面は単位4で実装する。タブ切替と復元、iOSの再起動後の画面履歴復元、スレ一覧の検索・並べ替えの手動操作確認の一部、端末回転や2ペイン表示は今後の確認対象。
+
+## Compose Multiplatform 1.13.0への更新（2026年12月20日）
+
+`MaterialTheme.shapes.largeIncreased` を共通コードから使えるようにするため、Compose Multiplatform 1.13.0と対応するツールチェーンへ更新した。
+
+### 変更したバージョン
+
+| 対象 | 変更前 | 更新後 |
+|---|---|---|
+| Compose Multiplatformプラグイン | 1.10.3 | 1.13.0 |
+| Kotlin | 2.3.20 | 2.4.20 |
+| Android Gradle Plugin | 9.0.1 | 9.3.1 |
+| Gradle | 9.1.0 | 9.5.0 |
+| Hilt | 2.59.1 | 2.61 |
+| compileSdk | 36 | 37.1（`release(37)` + `minorApiLevel = 1`） |
+| AndroidX Compose BOM | 2026.02.00 | 2026.11.01 |
+| AndroidX Material3 | 1.5.0-alpha14 | 1.5.0 |
+| Navigation 3 UI | 1.1.1 | 1.2.0 |
+| `verifyApp` のCompose・Lifecycle | 1.10.3 / 2.10.0 | 1.13.0 / 2.11.0 |
+
+Hilt 2.59.1はKotlin 2.4のmetadataを読めず失敗するため、Hilt 2.61へ上げた。compileSdk 37.1はAGP 9.3.1の新しいDSLで指定し、`platforms;android-37.1` をSDKへ追加した。
+
+### 確認結果
+
+- Androidの `assembleDebug`、既存単体テスト1059件、instrumentation testのコンパイルが成功した。
+- `shared` のJVMテスト19件・iOSシミュレーター22件、`composeApp` のJVMテスト39件・iOSシミュレーター42件、`verifyApp` のiOSシミュレーター3件が成功した。
+- XcodeのDebugビルドが成功した。
+- Material3 1.5.0で `TooltipAnchorPosition` の既定値が呼び出し側のopt-in対象になったため、`FeedbackTooltipIconButton` の未使用の位置指定引数を削除し、内部で `TooltipAnchorPosition.Above` を固定するよう変更した。
+
+### 残る注意点
+
+- `BasicTextField`、`VisualTransformation`、`TabRow`、`ListItem`、`rememberModalBottomSheetState`、`Slider`、`createComposeRule` などに非推奨警告がある。
+- Kotlin 2.4.20で `AppDatabase.kt` のreified型引数に交差型推論の警告が出る。言語バージョン2.6でエラーになる予定のため、明示的な型引数が必要になる。
+- `androidLibrary` DSL、Composeプラグインの依存エイリアス、`currentOs`、AGPのGradleプロパティに非推奨警告がある。
+- Kotlin/Native 2.4.20の初回ビルドはLLVM 21などツールチェーン取得とキャッシュ作成に時間がかかる。
+- CIでもAndroid SDK Platform 37.1を利用できる状態にする必要がある。

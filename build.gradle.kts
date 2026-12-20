@@ -1,12 +1,12 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
-    id("org.jetbrains.compose") version "1.10.3" apply false
+    id("org.jetbrains.compose") version "1.13.0" apply false
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.kmp.library) apply false
     alias(libs.plugins.kotlin.compose) apply false
 
     //hilt
-    id("com.google.dagger.hilt.android") version "2.59.1" apply false
+    id("com.google.dagger.hilt.android") version "2.61" apply false
 
     id("com.google.devtools.ksp") version "2.3.2" apply false
 

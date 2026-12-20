@@ -81,6 +81,6 @@ Coroutines、Flow、`kotlinx.serialization`、Kermitは共有コードでも利�
 
 ## ビルドとテストの障壁
 
-- **プロジェクト構成**：AGP 9.0.1、Kotlin 2.3.20、KMP用のCompose Multiplatform 1.10.3、KSP、Xcodeの対応範囲を確認し、KMPライブラリをAndroidアプリから分離する。
+- **プロジェクト構成**：AGP 9.3.1、Gradle 9.5.0、Kotlin 2.4.20、KMP用のCompose Multiplatform 1.13.0、Hilt 2.61、compileSdk 37.1、KSP、Xcodeの対応範囲を確認し、KMPライブラリをAndroidアプリから分離する。
 - **テスト環境**：JUnit 4、MockK、Robolectric、Espressoの既存テストだけではKotlin/Nativeでの差を検出できない。共通の入力例を `kotlin.test` で両OSに実行し、Android固有のテストも維持する。
 - **iOSの検証環境**：手元のMacにXcode、シミュレーター、実機検証用の署名を用意する。長いスレッドや連続画像表示のメモリ使用量は実機で確認する。

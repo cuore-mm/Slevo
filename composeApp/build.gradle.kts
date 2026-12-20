@@ -9,7 +9,11 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "com.websarva.wings.android.slevo.composeapp"
-        compileSdk = 36
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
         minSdk = 24
         androidResources { enable = true }
     }
@@ -39,13 +43,13 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-core:3.3.1")
             implementation("io.ktor:ktor-client-darwin:3.3.1")
-            implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.1.1")
+            implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation("org.jetbrains.compose.ui:ui-test:1.10.3")
+            implementation("org.jetbrains.compose.ui:ui-test:1.13.0")
         }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
