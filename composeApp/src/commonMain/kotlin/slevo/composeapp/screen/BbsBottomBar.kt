@@ -1,13 +1,20 @@
 package slevo.composeapp.screen
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -22,11 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,13 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
@@ -86,27 +97,64 @@ fun BbsBottomBar(
     searchTrailingContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    if (isSearchActive) {
-        BbsSearchBar(
-            modifier = modifier,
-            query = searchQuery,
-            placeholder = searchPlaceholder,
-            onQueryChange = onSearchQueryChange,
-            onCloseSearch = onCloseSearch,
-            trailingContent = searchTrailingContent,
-        )
-        return
+    // --- Mode transition ---
+    AnimatedContent(
+        modifier = modifier,
+        targetState = isSearchActive,
+        transitionSpec = {
+            slideInVertically { it } + fadeIn() togetherWith
+                slideOutVertically { it } + fadeOut()
+        },
+        label = "BbsBottomBarAnimation",
+    ) { searchActive ->
+        if (searchActive) {
+            BbsSearchBar(
+                query = searchQuery,
+                placeholder = searchPlaceholder,
+                onQueryChange = onSearchQueryChange,
+                onCloseSearch = onCloseSearch,
+                trailingContent = searchTrailingContent,
+            )
+        } else {
+            BbsBottomBarContent(
+                actions = actions,
+                title = title,
+                onBack = onBack,
+                titleContent = titleContent,
+                leadingContent = leadingContent,
+                trailingContent = trailingContent,
+                collapsedAction = collapsedAction,
+                actionsProgress = actionsProgress,
+                actionsRowModifier = actionsRowModifier,
+            )
+        }
     }
+}
 
-    // --- Bottom bar layout ---
+/** 通常時のボトムバー本体を、タイトル行と操作行で構成する。 */
+@Composable
+private fun BbsBottomBarContent(
+    actions: List<BbsScreenAction>,
+    title: String,
+    onBack: (() -> Unit)?,
+    titleContent: (@Composable (Modifier) -> Unit)?,
+    leadingContent: (@Composable () -> Unit)?,
+    trailingContent: (@Composable () -> Unit)?,
+    collapsedAction: BbsScreenAction?,
+    actionsProgress: Float,
+    actionsRowModifier: Modifier,
+) {
+    // --- Layout state ---
     val clampedProgress = actionsProgress.coerceIn(0f, 1f)
     val collapsedAlpha = 1f - clampedProgress
     val barHeight by animateDpAsState(
         targetValue = 56.dp + 52.dp * clampedProgress,
         label = "BbsBottomBarHeight",
     )
+
+    // --- Bottom bar layout ---
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp,
     ) {
@@ -198,7 +246,6 @@ private fun BbsSearchBar(
     onQueryChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
     trailingContent: (@Composable () -> Unit)?,
-    modifier: Modifier = Modifier,
 ) {
     // --- Focus ---
     val focusRequester = remember { FocusRequester() }
@@ -212,7 +259,7 @@ private fun BbsSearchBar(
 
     // --- Search bar layout ---
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().imePadding(),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp,
     ) {
@@ -220,68 +267,89 @@ private fun BbsSearchBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .imePadding()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
+                .height(64.dp)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = {
-                    keyboardController?.hide()
-                    focusManager.clearFocus()
-                    onCloseSearch()
-                },
-            ) {
-                Icon(
-                    imageVector = ArrowBackIosCentered,
-                    contentDescription = stringResource(Res.string.close_search),
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .focusRequester(focusRequester)
-                    .testTag("bbs-search-field"),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                    },
-                ),
-                decorationBox = { innerTextField ->
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.CenterStart,
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onCloseSearch()
+                        },
                     ) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        innerTextField()
+                        Icon(
+                            imageVector = ArrowBackIosCentered,
+                            contentDescription = stringResource(Res.string.close_search),
+                        )
                     }
-                },
-            )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Filled.Clear,
-                        contentDescription = stringResource(Res.string.clear_search),
+                    val textFieldInteractionSource = remember { MutableInteractionSource() }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .focusRequester(focusRequester)
+                            .testTag("bbs-search-field"),
+                        singleLine = true,
+                        textStyle = LocalTextStyle.current.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                            },
+                        ),
+                        interactionSource = textFieldInteractionSource,
+                        decorationBox = { innerTextField ->
+                            TextFieldDefaults.DecorationBox(
+                                value = query,
+                                innerTextField = innerTextField,
+                                enabled = true,
+                                singleLine = true,
+                                visualTransformation = VisualTransformation.None,
+                                interactionSource = textFieldInteractionSource,
+                                placeholder = {
+                                    Text(placeholder)
+                                },
+                                contentPadding = PaddingValues(
+                                    horizontal = 0.dp,
+                                    vertical = 4.dp,
+                                ),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                            )
+                        },
                     )
+                    AnimatedContent(
+                        targetState = query.isNotEmpty(),
+                        label = "BbsSearchBarIcon",
+                    ) { hasQuery ->
+                        if (hasQuery) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Clear,
+                                    contentDescription = stringResource(Res.string.clear_search),
+                                )
+                            }
+                        } else {
+                            trailingContent?.invoke()
+                        }
+                    }
                 }
-            } else {
-                trailingContent?.invoke()
             }
         }
     }
