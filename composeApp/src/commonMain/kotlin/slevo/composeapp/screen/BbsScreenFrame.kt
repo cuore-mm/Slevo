@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -34,6 +35,7 @@ fun BbsScreenFrame(
     onBack: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
+    titleTextAlign: TextAlign = TextAlign.Start,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     searchPlaceholder: String = stringResource(Res.string.search_in_board),
@@ -98,6 +100,7 @@ fun BbsScreenFrame(
                         onBack = onBack,
                         onRefreshClick = onRefresh,
                         isLoading = isRefreshing,
+                        titleTextAlign = titleTextAlign,
                     )
                 },
                 isSearchActive = isSearchActive,

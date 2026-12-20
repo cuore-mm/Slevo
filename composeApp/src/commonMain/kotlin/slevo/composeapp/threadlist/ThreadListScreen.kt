@@ -48,6 +48,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.data.util.ThreadInfoDerivedCalculator
 import com.websarva.wings.android.slevo.ui.board.state.ThreadSortKey
@@ -105,6 +106,7 @@ fun ThreadListScreen(
         onBack = onBack,
         onRefresh = { onEvent(ThreadListEvent.Refresh) },
         isRefreshing = state.isLoading,
+        titleTextAlign = TextAlign.Center,
         isSearchActive = state.isSearchActive,
         searchQuery = state.searchQuery,
         onSearchQueryChange = { onEvent(ThreadListEvent.SearchQueryChanged(it)) },
