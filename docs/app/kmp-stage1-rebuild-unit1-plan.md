@@ -7,7 +7,7 @@
 
 - 新ブランチ `feature/migrate-kmp-rebuild` 上で作業する。
 - 事前準備でCMP 1.13.0、Kotlin 2.4.20、AGP 9.3.1、Gradle 9.5.0、compileSdk 37.1、Hilt 2.61、戻るアイコン、戻るボタン、Navigation 3の依存・iOS 17.0設定が入っている。
-- 旧Androidのコードは基準コミット `74bda748` のものを使用する。
+- 旧Androidのコードは基準コミット `04abe23e` のものを使用する。
 - 新しく画面全体を作らず、旧ファイル・旧クラス名を基底にして移植する。
 
 ## 旧Androidの関連ファイル
@@ -16,6 +16,8 @@
   - `BoaredCategoryListScreen`
   - `CategoryGrid`
   - `BbsCategoryItem`
+- `app/src/main/java/com/websarva/wings/android/slevo/data/datasource/remote/impl/BbsMenuDataSourceImpl.kt`
+  - 旧AndroidのHTML・JSONメニュー解析
 - `app/src/main/java/com/websarva/wings/android/slevo/ui/bbslist/category/BoardCategoryListViewModel.kt`
   - `BoardCategoryListViewModel`
   - `BoardCategoryListUiState`
@@ -81,6 +83,12 @@
 - `CategoryListRepository`（`suspend fun loadCategories(): List<CategoryListItem>`）
 - `MenuCategory` の一覧を `CategoryListItem` へ変換する共通処理
 - 変換テスト
+- 板メニュー解析の必要範囲
+  - 旧Androidの `BbsMenuDataSourceImpl.kt` にあるHTML/JSON判定、カテゴリ・板の抽出、掲載順・URL解決の仕様を `shared` へ移植する
+  - AndroidはMoshi/Jsoupだったため、共通側ではKMP対応のJSON・HTMLライブラリへ置き換える
+  - 入出力を旧Androidと揃え、互換テストを置く
+  - 事前共通化されていた `BoardCatalog` / `BoardMenu` をそのまま持ち込まず、単位1で必要なメニュー解析から始める
+  - `subject.txt` 解析、DAT、投稿フォーム、日時・勢い・並び替えはこの単位で入れない
 
 `composeApp/commonMain` に画面状態とコントローラーを置く。
 
@@ -162,7 +170,7 @@ Navigation 3の最初の共有ルートとしてカテゴリ一覧を接続す�
 - `:shared:iosSimulatorArm64Test`
 - `:composeApp:jvmTest`
 - `:composeApp:iosSimulatorArm64Test`
-- `:verifyApp:iosSimulatorArm64Test`
+- （検証用コードのテストは検証用ブランチ側で実施し、作業ブランチの完了条件に含めない）
 - XcodeのDebugビルド
 - Androidエミュレーターでカテゴリ一覧の2列表示、板数、カテゴリ選択、戻る、エラー・再試行、既存のBottomBarとの余白を確認する
 - iOSシミュレーターで実際の板メニューを取得し、カテゴリ一覧の2列表示、戻る操作、画面端スワイプ、失敗時の再試行を確認する

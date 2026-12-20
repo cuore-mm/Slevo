@@ -7,7 +7,7 @@
 
 - 新ブランチ `feature/migrate-kmp-rebuild` 上で作業する。
 - 事前準備と単位1で、ビルド更新、アイコン統一、戻るボタン、Navigation 3の基盤、`BbsListTopBarScreen`、`PaddingValuesUtils`、共通テーマが入っている。
-- 旧Androidのコードは基準コミット `74bda748` のものを使用する。
+- 旧Androidのコードは基準コミット `04abe23e` のものを使用する。
 - 開発段階の仮置き方針に従い、未実装機能の入口ボタンやダイアログをiOS専用に隠す分岐は追加しない。
   - UIと状態遷移は共通化する
   - iOSで未実装の永続化・送信処理だけを `TODO(kmp)` のコールバックにする
@@ -224,7 +224,7 @@ Androidの `RegisteredBBSNavigation` の板一覧ルートでは、旧ホスト�
 - `:shared:iosSimulatorArm64Test`
 - `:composeApp:jvmTest`
 - `:composeApp:iosSimulatorArm64Test`
-- `:verifyApp:iosSimulatorArm64Test`
+- （検証用コードのテストは検証用ブランチ側で実施し、作業ブランチの完了条件に含めない）
 - XcodeのDebugビルド
 - Androidエミュレーターで、サービス一覧の表示、追加ダイアログ、長押し選択、選択TopBar、削除ダイアログキャンセル、カテゴリ遷移、板一覧表示、戻る、BottomBarとの余白を確認する
 - iOSシミュレーターで、サービス一覧、追加ボタンとダイアログ表示、カテゴリ一覧、板一覧、戻る操作、画面端スワイプ、実際の板メニュー取得を確認する
