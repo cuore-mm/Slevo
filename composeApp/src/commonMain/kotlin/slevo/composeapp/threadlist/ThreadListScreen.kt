@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -90,6 +94,20 @@ fun ThreadListScreen(
     listOverlay: @Composable BoxScope.(LazyListState) -> Unit = {},
 ) {
     // --- Screen frame ---
+    val layoutDirection = LocalLayoutDirection.current
+    val listContentPadding = if (showBottomBar) {
+        PaddingValues()
+    } else if (state.errorMessage != null) {
+        // 更新エラー行がシステムバー余白を消費するため、一覧側へ上余白を重複させない。
+        PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            top = 0.dp,
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            bottom = contentPadding.calculateBottomPadding(),
+        )
+    } else {
+        contentPadding
+    }
     val sortLabel = stringResource(Res.string.sort)
     val sortAction = remember(sortLabel, onEvent) {
         BbsScreenAction(
@@ -118,7 +136,10 @@ fun ThreadListScreen(
         // --- Content states ---
         when {
             state.isLoading && state.threads.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(listContentPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CircularProgressIndicator(Modifier.testTag("thread-list-loading"))
                 }
             }
@@ -127,11 +148,15 @@ fun ThreadListScreen(
                 ThreadListError(
                     message = state.errorMessage,
                     onRetry = { onEvent(ThreadListEvent.Retry) },
+                    modifier = Modifier.padding(listContentPadding),
                 )
             }
 
             state.threads.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(listContentPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         text = stringResource(Res.string.thread_list_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -146,6 +171,9 @@ fun ThreadListScreen(
                         ThreadListRefreshError(
                             message = state.errorMessage,
                             onRetry = { onEvent(ThreadListEvent.Refresh) },
+                            modifier = Modifier.padding(
+                                top = contentPadding.calculateTopPadding(),
+                            ),
                         )
                     }
                     ThreadList(
@@ -156,6 +184,7 @@ fun ThreadListScreen(
                         listState = listState,
                         listModifier = listModifier,
                         listOverlay = listOverlay,
+                        contentPadding = listContentPadding,
                     )
                 }
             }
@@ -179,9 +208,10 @@ fun ThreadListScreen(
 private fun ThreadListError(
     message: String,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -202,9 +232,10 @@ private fun ThreadListError(
 private fun ThreadListRefreshError(
     message: String,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -229,6 +260,7 @@ private fun ThreadList(
     listState: LazyListState,
     listModifier: Modifier,
     listOverlay: @Composable BoxScope.(LazyListState) -> Unit,
+    contentPadding: PaddingValues,
 ) {
     // --- Statistics ---
     val (momentumMean, momentumStd) = remember(threads) {
@@ -240,8 +272,12 @@ private fun ThreadList(
     // --- List and overlay ---
     Box(modifier = Modifier.fillMaxSize().then(listModifier)) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().testTag("thread-list"),
+            modifier = Modifier
+                .fillMaxSize()
+                .consumeWindowInsets(contentPadding)
+                .testTag("thread-list"),
             state = listState,
+            contentPadding = contentPadding,
         ) {
             itemsIndexed(threads, key = { _, thread -> thread.key }) { index, thread ->
                 ThreadListRow(

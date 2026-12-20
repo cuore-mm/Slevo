@@ -65,11 +65,8 @@ fun BbsScreenFrame(
     }
 
     if (!showBottomBar) {
-        renderBody(
-            modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-        )
+        // 外側ホストがボトムバーとシステムバー余白を所有するため、本文は画面全体へedge-to-edgeで描画する。
+        renderBody(modifier.fillMaxSize())
         return
     }
 
