@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * Material の ArrowBackIos を 24 x 24 の viewport 内で中央に配置したアイコン。
@@ -45,7 +45,6 @@ val ArrowBackIosCentered: ImageVector by lazy {
         }
     }.build()
 }
-
 
 @Preview(showBackground = true)
 @Composable
