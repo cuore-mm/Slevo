@@ -187,6 +187,20 @@ compileSdk {
 
 Navigation 3の実際の `NavDisplay`、ルート定義、バックスタックは単位1で最初の共有画面と一緒に接続する。準備段階では依存・最低OS・ホスト接続の下地だけを整え、画面実装と重複する仮ホストは作らない。
 
+## 実施結果
+
+- 作業ブランチ `feature/migrate-kmp-rebuild` は `04abe23e` から作成した。作業ブランチに `verifyApp/` と検証専用コードを含めていない。
+- 変更は土台、ビルド更新、アイコン統一、戻るボタン、Navigation 3前提の単位に分けた。
+- `:app:assembleDebug`、`:app:testDebugUnitTest`（113ファイル、1051件、失敗・エラー・スキップ0）、`:app:compileDebugAndroidTestKotlin` が成功した。
+- `BbsListTopBarScreenTest` の2件をMedium_Phone(AVD)（API 37）とEcho Show 5 2nd Gen（API 30）で実行し、全件成功した。
+- Androidエミュレーターでサービス一覧からカテゴリ一覧へ進んで戻ること、カテゴリ一覧から板一覧へ進んで戻ることを確認した。
+- `:shared:jvmTest`、`:shared:iosSimulatorArm64Test`、`:composeApp:compileKotlinJvm`、`:composeApp:compileKotlinIosSimulatorArm64` が成功した（この時点の `shared` にテストソースはない）。
+- Xcodeの `Slevo` Debugビルド（iPhone 18 Proシミュレーター、iOS 27.2、iOS 17.0 target）が成功し、ビルドしたアプリをインストール・起動してプロセス起動を確認した。
+- Androidの `debugRuntimeClasspath` に `navigation3` が含まれないことを確認した。
+- ビルドを妨げたため、`FeedbackTooltipIconButton` から外部指定のない `tooltipAnchorPosition` 引数を削除した。CMP 1.13.0では関数シグネチャにexperimental型が現れ、呼び出し側がopt-inエラーになるためで、ツールチップ位置は従来の `TooltipAnchorPosition.Above` のままにした。
+- `AppDatabase` の `arrayOf` 3箇所は `arrayOf<Any?>` と明示した。
+- 残した警告: AGP 9.3.1の `gradle.properties`・dependency constraints警告、Composeプラグインの `androidLibrary` と依存エイリアス・`compose.desktop.currentOs`、Material 3 1.5.0の `ListItem`・`rememberModalBottomSheetState`・`TabRow`・`largeTopAppBarColors`・`BasicTextField`・`VisualTransformation`、Compose Previewの非推奨警告、Kotlin 2.4.20のannotation target警告、Roomの未使用列警告、テストの `ExperimentalCoroutinesApi` opt-in警告。画面移植の回帰確認を優先し、この準備では置き換えない。
+
 ## 事前準備の完了条件
 
 - 検証用コードを保存したブランチと、`04abe23e` から切った作業ブランチがある。

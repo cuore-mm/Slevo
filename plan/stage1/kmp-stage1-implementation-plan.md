@@ -5,7 +5,7 @@
 
 ## 進捗
 
-- 事前準備：計画書を配置済み。土台追加、ビルド更新、アイコン統一、戻るボタン、Navigation 3の前提整備はこれから実施する。詳細は[事前準備計画](kmp-stage1-rebuild-preparation-plan.md)。
+- 事前準備：完了。`feature/migrate-kmp-rebuild` に最小KMP・iOS土台、CMP 1.13.0 / Kotlin 2.4.20 / AGP 9.3.1 / Gradle 9.5.0 / compileSdk 37.1 / Hilt 2.61の更新、共通戻るアイコン、Androidカテゴリ一覧・板一覧の戻るボタン、Navigation 3依存とiOS 17.0設定を追加した。確認結果は[事前準備計画](kmp-stage1-rebuild-preparation-plan.md)。
 - 単位1「カテゴリ一覧と共通土台」：未着手。旧Androidのコードを基準に再実装する。詳細は[単位1計画](kmp-stage1-rebuild-unit1-plan.md)。
 - 単位2「サービス一覧と板一覧」：未着手。旧Androidのコードを基準に再実装する。詳細は[単位2計画](kmp-stage1-rebuild-unit2-plan.md)。
 - 単位3「スレ一覧（板画面）」：未着手。旧Androidの画面・ボトムバー・検索バー・並び替えシートを移植し直す。
