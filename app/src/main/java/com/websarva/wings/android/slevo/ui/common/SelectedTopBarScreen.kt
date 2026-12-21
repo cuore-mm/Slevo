@@ -26,7 +26,7 @@ fun SelectedTopBarScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = ArrowBackIosCentered,
-                    contentDescription = "Back"
+                    contentDescription = stringResource(R.string.back)
                 )
             }
         },

@@ -232,7 +232,8 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                     BbsListTopBarScreen(
                         title = uiState.serviceName,
                         onNavigationClick = openDrawer,
-                        onSearchClick = {}
+                        onSearchClick = {},
+                        onBack = { navController.popBackStack() },
                     )
                 },
             ) { innerPadding ->
@@ -277,6 +278,7 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                         },
                         onNavigationClick = openDrawer,
                         onSearchClick = {},
+                        onBack = { navController.popBackStack() },
                     )
                 },
             ) { innerPadding ->
