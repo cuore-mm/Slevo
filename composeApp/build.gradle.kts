@@ -9,7 +9,11 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "com.websarva.wings.android.slevo.composeapp"
-        compileSdk = 36
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
         minSdk = 24
         androidResources { enable = true }
     }
@@ -39,7 +43,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation("org.jetbrains.compose.ui:ui-test:1.9.3")
+            implementation("org.jetbrains.compose.ui:ui-test:1.13.0")
         }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)

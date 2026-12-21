@@ -48,7 +48,6 @@ fun FeedbackTooltipIconButton(
     modifier: Modifier = Modifier,
     tooltipText: String,
     showTooltipHost: Boolean = true,
-    tooltipAnchorPosition: TooltipAnchorPosition = TooltipAnchorPosition.Above,
     hazeState: HazeState? = null,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
@@ -73,7 +72,7 @@ fun FeedbackTooltipIconButton(
 
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            tooltipAnchorPosition
+            TooltipAnchorPosition.Above
         ),
         tooltip = {
             val tooltipShape = MaterialTheme.shapes.largeIncreased

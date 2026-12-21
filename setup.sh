@@ -24,8 +24,8 @@ yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/
 expect <<EOF
 spawn sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --no_https \
   "platform-tools" \
-  "platforms;android-35" \
-  "build-tools;35.0.0"
+  "platforms;android-37.1" \
+  "build-tools;36.0.0"
 expect {
     "Accept? (y/N):" { send "y\r"; exp_continue }
     eof
