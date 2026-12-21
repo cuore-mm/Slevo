@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Slevo"
 include(":app")
+include(":shared")
+include(":composeApp")
