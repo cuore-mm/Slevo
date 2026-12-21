@@ -535,7 +535,7 @@ abstract class AppDatabase : RoomDatabase() {
                             "WHEN latestResCount < ? THEN ? ELSE latestResCount END, " +
                             "updatedAt = ? " +
                             "WHERE boardId = ? AND threadKey = ?",
-                        arrayOf(
+                        arrayOf<Any?>(
                             cursor.getString(2),
                             cursor.getInt(3),
                             cursor.getInt(3),
