@@ -11,7 +11,7 @@ import kotlin.math.max
  *
  * 上・左右は画面側を採用し、下だけは双方の大きい値を採用して、同じ領域を加算しない。
  */
-internal fun mergeScaffoldPaddingValues(
+fun mergeScaffoldPaddingValues(
     screenPadding: PaddingValues,
     appChromePadding: PaddingValues,
 ): PaddingValues = object : PaddingValues {
@@ -34,7 +34,7 @@ internal fun mergeScaffoldPaddingValues(
  *
  * 方向依存の start/end は呼び出し時の LayoutDirection で計算するため、RTLでも順序を保つ。
  */
-internal fun addPaddingValues(
+fun addPaddingValues(
     base: PaddingValues,
     additional: PaddingValues,
 ): PaddingValues = object : PaddingValues {

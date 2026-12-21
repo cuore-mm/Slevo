@@ -26,9 +26,9 @@ import com.websarva.wings.android.slevo.ui.bbslist.BbsListTopBarScreen
 import com.websarva.wings.android.slevo.ui.bbslist.board.BbsBoardViewModel
 import com.websarva.wings.android.slevo.ui.bbslist.board.CategorisedBoardListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.category.BoardCategoryListViewModel
-import com.websarva.wings.android.slevo.ui.bbslist.category.BoaredCategoryListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.AddBbsDialog
 import com.websarva.wings.android.slevo.ui.bbslist.service.DeleteBbsDialog
+import slevo.composeapp.category.CategoryListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListTopBarScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListViewModel
@@ -225,37 +225,28 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
             popExitTransition = { defaultPopExitTransition() }
         ) {
             val viewModel: BoardCategoryListViewModel = hiltViewModel(it)
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.state.collectAsState()
 
-            Scaffold(
-                topBar = {
-                    BbsListTopBarScreen(
-                        title = uiState.serviceName,
-                        onNavigationClick = openDrawer,
-                        onSearchClick = {},
-                        onBack = { navController.popBackStack() },
-                    )
-                },
-            ) { innerPadding ->
-                val contentPadding = mergeScaffoldPaddingValues(innerPadding, appChromePadding)
-                BoaredCategoryListScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                    uiState = uiState,
-                    onCategoryClick = { category ->
+            CategoryListScreen(
+                state = uiState,
+                onCategoryClick = { category ->
+                    category.key.toLongOrNull()?.let { categoryId ->
                         navController.navigate(
                             AppRoute.BoardListByCategory(
-                                serviceId = uiState.serviceId,
-                                categoryId = category.categoryId,
-                                serviceName = uiState.serviceName,
+                                serviceId = viewModel.serviceId,
+                                categoryId = categoryId,
+                                serviceName = viewModel.serviceName,
                                 categoryName = category.name,
                             )
                         ) {
                             launchSingleTop = true
                         }
                     }
-                )
-            }
+                },
+                modifier = Modifier.fillMaxSize(),
+                onBack = { navController.popBackStack() },
+                contentPadding = appChromePadding,
+            )
         }
         //カテゴリ -> 板一覧
         composable<AppRoute.BoardListByCategory>(

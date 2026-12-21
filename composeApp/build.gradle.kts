@@ -41,6 +41,8 @@ kotlin {
             implementation(compose.uiTooling)
         }
         iosMain.dependencies {
+            implementation("io.ktor:ktor-client-core:3.3.1")
+            implementation("io.ktor:ktor-client-darwin:3.3.1")
             implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
             implementation(libs.kotlinx.serialization.json)
         }

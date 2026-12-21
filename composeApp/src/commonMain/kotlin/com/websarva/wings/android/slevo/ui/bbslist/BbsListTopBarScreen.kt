@@ -8,12 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import slevo.composeapp.generated.resources.Res
+import slevo.composeapp.generated.resources.back
 
+/** カテゴリ一覧と板一覧のタイトル、任意の戻るボタンを表示するトップバー。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BbsListTopBarScreen(
@@ -29,7 +31,7 @@ fun BbsListTopBarScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = ArrowBackIosCentered,
-                        contentDescription = stringResource(R.string.back)
+                        contentDescription = stringResource(Res.string.back)
                     )
                 }
             }
