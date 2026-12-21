@@ -1,3 +1,4 @@
+// TODO(kmp): 段階1の画面移植後に共通側のパッケージ（例: slevo.composeapp.ui.icon）へ移し、app側のimportも更新する。
 package com.websarva.wings.android.slevo.ui.icon
 
 import androidx.compose.foundation.layout.Arrangement
