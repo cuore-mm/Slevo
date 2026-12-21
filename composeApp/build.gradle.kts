@@ -40,6 +40,10 @@ kotlin {
         androidMain.dependencies {
             implementation(compose.uiTooling)
         }
+        iosMain.dependencies {
+            implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
+            implementation(libs.kotlinx.serialization.json)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
