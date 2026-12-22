@@ -49,6 +49,7 @@ Androidの旧ファイルは `app` に残し、共通で使う状態・契約だ
 - `ServiceListUiState` は `services`、`isLoading`、`errorMessage`、`selectMode`、`selected: Set<String>`、`showAddDialog`、`enteredUrl`、`showDeleteDialog` を持つ。
 - `ServiceListController` は読み込み状態、ダイアログ開閉、URL入力、選択モード切替、選択解除、ダイアログ確定後の入力クリア・選択解除を担当する。永続化は呼び出し元へ委ねる。
 - iOSは固定の `5ch.io` 1件を設定し、追加・削除の入口とダイアログを表示する。URL入力、キャンセル、選択モード切替は共通状態で動かし、追加・削除の確定処理だけを `TODO(kmp)` コールバックにする。
+- iOSはAndroidの選択用BottomBarをまだ持たないため、長押しで選択モードへ入り、`SelectedTopBarScreen` と `DeleteBbsDialog` を表示する。Androidは既存どおり選択用BottomBarから削除ダイアログを開く。
 - 確定後も画面を操作できるよう、ダイアログを閉じる・入力を消す・選択を解除するUI状態遷移は共通側で行う。未実装の永続化だけを `TODO(kmp)` にする。
 
 新規 `BoardListContract.kt` に置くものは、`BoardListItem(key: String, name: String, url: String)`、`BoardListRepository`、`MenuBoard` から `BoardListItem` への変換処理とする。変換では掲載順を保ち、`MenuBoard.url` を `key` と `url` に使う。
@@ -83,6 +84,7 @@ Androidの旧ファイルは `app` に残し、共通で使う状態・契約だ
   - Navigation 3の開始ルートを `ServiceListRoute` にする。`ServiceListRoute`、`CategoryListRoute`、`BoardListRoute(categoryIndex: Int)` を `SavedStateConfiguration` へ `subclass(...)` で明示登録し、サービス→カテゴリ→板一覧のバックスタック、戻る操作、画面端スワイプ、各一覧のスクロール位置保持を接続する。
   - 起動後に板メニューを取得し、サービス一覧の固定 `5ch.io` の板数、カテゴリ一覧、板一覧で同じ取得結果を使う。取得前の板数は0とする。
   - 板選択時の遷移先は単位3で板画面を追加するまで `TODO(kmp)` コールバックにする。板一覧の行自体は表示し、クリック可能なUIは旧Androidと同じにする。
+  - 固定データのテストから呼べるよう、Navigation 3の画面履歴と各Controllerの組み立てを internal の `IosBrowsingApp` に置く。`mainViewController()` は起動用クライアントと `RemoteCategoryListRepository` を渡すだけにする。
 
 `app/src/main/java/com/websarva/wings/android/slevo/MainActivity.kt`、`SlevoApplication.kt`、Hilt、Room、`iosApp/Slevo.swift` は単位2では変更しない。
 
@@ -154,3 +156,23 @@ Android側の既存単体テストとinstrumentation testのコンパイルを�
 - JVM・iOSシミュレーターの共通テストとXcodeビルドが成功する。
 
 単位2完了後は、単位3のスレ一覧・ボトムバー再実装へ進む。
+
+## 実施結果
+
+2026-12-22に単位2を完了した。
+
+- 旧Androidの `ServiceListScreen.kt`、`ServiceListTopBarScreen.kt`、`SelectedTopBarScreen.kt`、`CategorisedBoardListScreen.kt` を共通側へ移動し、移動元を削除した。
+- 共通に `ServiceListContract` / `ServiceListController` / `ServiceListUiState` / `ServiceListScaffold` と、`BoardListContract` / `BoardListController` / `BoardListUiState` / `BoardListScreen` を追加した。`ServiceListScreen` と `CategorisedBoardListScreen` の一覧本体は旧Androidの構成を維持した。
+- Androidは `ServiceListViewModel` と `BbsBoardViewModel` を共通Controllerへ接続し、Hilt、Room Flowの継続購読、追加・更新・削除、メニュー有無による遷移を残した。`RegisteredBBSNavigation` は共通ラッパーを呼び、`BackHandler` と `appChromePadding` を維持した。
+- iOSは `IosBrowsingApp` に `ServiceListRoute`、`CategoryListRoute`、`BoardListRoute(categoryIndex)` のNavigation 3履歴と `SavedStateConfiguration` の明示登録を置いた。取得済みの板メニューは `IosBrowsingApp` が保持し、カテゴリ一覧・板一覧は同じ取得結果を共通の変換処理で使う。`RemoteCategoryListRepository` はHTTP取得・文字コード変換・板メニュー解析を担当する。
+- iOSの長押しは選択モードと `SelectedTopBarScreen`・`DeleteBbsDialog` を表示し、追加・削除の確定処理だけを `TODO(kmp)` にした。板選択は単位3まで `TODO(kmp)` にした。
+- カテゴリ一覧の `LazyListState` を共通の任意引数として追加し、iOSで板一覧から戻ったときのスクロール位置を復元した。
+- `strings.xml` にサービス一覧・板一覧で使う文言と選択件数ラベルを追加した。
+
+確認結果:
+
+- `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :shared:jvmTest :shared:iosSimulatorArm64Test :composeApp:jvmTest :composeApp:iosSimulatorArm64Test` が成功した。
+- Android単体テスト1056件、`shared` のJVM/iOSテスト各5件、`composeApp` のJVMテスト33件・iOSテスト36件がすべて成功した。
+- Xcodeの `Slevo` Debugビルドが成功した。
+- Androidエミュレーターで、サービス一覧表示、追加ダイアログの表示・キャンセル、長押し選択、選択TopBar、削除ダイアログの表示・キャンセル、選択モード中のシステム戻る操作、カテゴリ一覧、板一覧、戻る操作を確認した。
+- iOSシミュレーターの製品用アプリを起動し、実際の5ch板メニューを取得してサービス一覧に `5ch.io (1173)` と追加ボタンが表示されることを確認した。画面遷移、追加・削除ダイアログ、選択解除、カテゴリ一覧のスクロール位置復元は `IosBrowsingAppTest` をiOSシミュレーター向けに実行して確認した。
