@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -29,6 +31,7 @@ fun CategoryListScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // --- Screen frame ---
     Scaffold(
@@ -78,6 +81,7 @@ fun CategoryListScreen(
                         contentPadding = listPadding,
                         uiState = state,
                         onCategoryClick = onCategoryClick,
+                        listState = listState,
                     )
                 }
             }

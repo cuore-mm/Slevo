@@ -1,149 +1,111 @@
 package com.websarva.wings.android.slevo.ui.bbslist.service
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.websarva.wings.android.slevo.core.log.AppLogger
+import com.websarva.wings.android.slevo.data.datasource.local.dao.bbs.ServiceWithBoardCount
 import com.websarva.wings.android.slevo.data.repository.BbsServiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.websarva.wings.android.slevo.core.log.AppLogger
+import slevo.composeapp.service.ServiceListController
+import slevo.composeapp.service.ServiceListUiState
+import slevo.service.ServiceListItem
 import javax.inject.Inject
 
+/** サービス一覧画面のViewModel。既存RepositoryのFlowと永続化を共通コントローラーへ接続する。 */
 @HiltViewModel
 class ServiceListViewModel @Inject constructor(
     private val repository: BbsServiceRepository,
-    private val logger: AppLogger
+    private val logger: AppLogger,
 ) : ViewModel() {
+    private val controller = ServiceListController()
 
-    companion object {
-        private const val TAG = "BbsServiceViewModel"
-    }
+    /** 画面が描画するサービス一覧の状態。 */
+    val state: StateFlow<ServiceListUiState> = controller.state
 
-    private val _uiState = MutableStateFlow(ServiceListUiState())
-    val uiState: StateFlow<ServiceListUiState> = _uiState.asStateFlow()
+    /** 遷移先の判定に使うサービスIDと板メニューURLを保持する。 */
+    private var serviceMetadataById: Map<Long, ServiceWithBoardCount> = emptyMap()
 
     init {
         loadServiceInfo()
     }
 
-    /**
-     * サービス一覧と板数を取得し、UI用にマッピング
-     */
+    /** サービス一覧と板数をRoomのFlowで購読し、更新を共通状態へ反映する。 */
     fun loadServiceInfo() {
         viewModelScope.launch {
             repository.getAllServicesWithCount()
-                .map { list ->
-                    list.map { swc ->
-                        ServiceInfo(
-                            serviceId = swc.service.serviceId,
-                            domain = swc.service.domain,
-                            name = swc.service.displayName ?: swc.service.domain,
-                            menuUrl = swc.service.menuUrl,
-                            boardCount = swc.boardCount
-                        )
-                    }
-                }
-                .onStart {
-                    _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                }
+                .onStart { controller.onLoadStarted() }
                 .catch { e ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "不明なエラー") }
+                    if (e is CancellationException) throw e
+                    controller.onLoadFailed(e.localizedMessage ?: "不明なエラー")
                 }
-                .collect { infos ->
-                    _uiState.update { it.copy(services = infos, isLoading = false, errorMessage = null) }
+                .collect { list ->
+                    serviceMetadataById = list.associateBy { it.service.serviceId }
+                    controller.onServicesLoaded(list.map { it.toServiceListItem() })
                 }
         }
     }
 
-    /**
-     * メニューURLを受け取り、サービス追加または更新
-     */
+    /** メニューURLを受け取り、サービスを追加または更新する。 */
     fun addOrUpdateService(menuUrl: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            controller.onLoadStarted()
             try {
                 repository.addOrUpdateService(menuUrl)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 logger.e(message = "サービス追加/更新に失敗: $menuUrl", throwable = e)
-                _uiState.update { it.copy(errorMessage = "サービス追加に失敗しました") }
-            } finally {
-                _uiState.update { it.copy(isLoading = false) }
+                controller.onLoadFailed("サービス追加に失敗しました")
+                return@launch
             }
+            controller.onLoadFinished()
         }
     }
 
-    /**
-     * 選択中サービスをまとめて削除
-     */
+    /** 選択中サービスをまとめて削除し、選択モードとダイアログを閉じる。 */
     fun removeSelectedServices() {
+        val selectedServiceIds = controller.state.value.selected.mapNotNull { it.toLongOrNull() }
+        controller.onDeleteConfirmed()
         viewModelScope.launch(Dispatchers.IO) {
-            val toRemove = _uiState.value.selected.toList()
-            toRemove.forEach { id -> repository.removeService(id) }
-            _uiState.update { it.copy(selectMode = false, selected = emptySet()) }
+            selectedServiceIds.forEach { serviceId -> repository.removeService(serviceId) }
         }
     }
 
-    /**
-     * ダイアログ表示／非表示トグル
-     */
-    fun toggleAddDialog(show: Boolean) {
-        _uiState.update { it.copy(showAddDialog = show) }
-    }
+    /** 追加ダイアログの表示状態を切り替える。 */
+    fun toggleAddDialog(show: Boolean) = controller.toggleAddDialog(show)
 
-    fun toggleDeleteDialog(show: Boolean) {
-        _uiState.update { it.copy(showDeleteDialog = show) }
-    }
+    /** 削除ダイアログの表示状態を切り替える。 */
+    fun toggleDeleteDialog(show: Boolean) = controller.toggleDeleteDialog(show)
 
-    /**
-     * 入力URL更新
-     */
-    fun updateEnteredUrl(url: String) {
-        _uiState.update { it.copy(enteredUrl = url) }
-    }
+    /** 追加ダイアログのURL入力欄を更新する。 */
+    fun updateEnteredUrl(url: String) = controller.updateEnteredUrl(url)
 
-    /**
-     * 選択モード切替
-     */
-    fun toggleSelectMode(enabled: Boolean) {
-        _uiState.update { state -> state.copy(selectMode = enabled, selected = if (enabled) state.selected else emptySet()) }
-    }
+    /** 選択モードを切り替える。 */
+    fun toggleSelectMode(enabled: Boolean) = controller.toggleSelectMode(enabled)
 
-    /**
-     * サービスID単位で選択／解除
-     */
-    fun toggleSelect(serviceId: Long) {
-        _uiState.update { state ->
-            val next = state.selected.toMutableSet().apply { if (!add(serviceId)) remove(serviceId) }
-            state.copy(selected = next)
-        }
-    }
+    /** サービス1件の選択状態を反転する。 */
+    fun toggleSelect(serviceKey: String) = controller.toggleSelect(serviceKey)
+
+    /** 追加確定後にダイアログを閉じ、入力欄を空にする。 */
+    fun onAddConfirmed() = controller.onAddConfirmed()
+
+    /** 共通キーからサービスIDを取得し、未登録キーでは null を返す。 */
+    fun serviceIdFor(serviceKey: String): Long? =
+        serviceKey.toLongOrNull()?.takeIf { serviceMetadataById.containsKey(it) }
+
+    /** サービスに板メニューURLが登録されている場合だけ返す。 */
+    fun menuUrlFor(serviceKey: String): String? =
+        serviceIdFor(serviceKey)?.let { serviceMetadataById[it]?.service?.menuUrl }
 }
 
-/** UIステート */
-data class ServiceListUiState(
-    val services: List<ServiceInfo> = emptyList(),
-    val isLoading: Boolean = false,
-    val errorMessage: String? = null,
-    val selectMode: Boolean = false,
-    val selected: Set<Long> = emptySet(),
-    val showAddDialog: Boolean = false,
-    val enteredUrl: String = "",
-    val showDeleteDialog: Boolean = false
-)
-
-/** UI用サービス情報 */
-data class ServiceInfo(
-    val serviceId: Long,
-    val domain: String,
-    val name: String,
-    val menuUrl: String? = null,
-    val boardCount: Int
+/** 既存Roomのサービスと板数を、共有サービス一覧の表示項目へ変換する。 */
+internal fun ServiceWithBoardCount.toServiceListItem() = ServiceListItem(
+    key = service.serviceId.toString(),
+    name = service.displayName ?: service.domain,
+    boardCount = boardCount,
 )

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.HorizontalDivider
@@ -36,7 +38,8 @@ fun BoardCategoryListScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     uiState: CategoryListUiState,
-    onCategoryClick: (CategoryListItem) -> Unit
+    onCategoryClick: (CategoryListItem) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // --- Content state ---
     Box(modifier = modifier.fillMaxSize()) {
@@ -59,7 +62,8 @@ fun BoardCategoryListScreen(
                 CategoryGrid(
                     categories = uiState.categories,
                     contentPadding = contentPadding,
-                    onCategoryClick = onCategoryClick
+                    onCategoryClick = onCategoryClick,
+                    listState = listState,
                 )
             }
         }
@@ -72,7 +76,8 @@ fun CategoryGrid(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     categories: List<CategoryListItem>,
-    onCategoryClick: (CategoryListItem) -> Unit
+    onCategoryClick: (CategoryListItem) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // --- Two-column rows ---
     // 2つずつのリストに変換。最後の要素が単数の場合は null 埋め。
@@ -91,6 +96,7 @@ fun CategoryGrid(
             base = PaddingValues(8.dp),
             additional = contentPadding,
         ),
+        state = listState,
     ) {
         items(
             items = rows,

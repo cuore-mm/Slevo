@@ -62,7 +62,7 @@ fun RenderBottomBar(
             AppRoute.RouteName.TABS
         ) -> {
             val viewModel: ServiceListViewModel = hiltViewModel(navBackStackEntry!!)
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.state.collectAsState()
 
             if (!uiState.selectMode) {
                 NavigationBottomBar(

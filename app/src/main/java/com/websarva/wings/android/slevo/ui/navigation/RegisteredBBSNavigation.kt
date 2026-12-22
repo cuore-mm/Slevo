@@ -1,49 +1,33 @@
 package com.websarva.wings.android.slevo.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.websarva.wings.android.slevo.ui.bbslist.BbsListTopBarScreen
 import com.websarva.wings.android.slevo.ui.bbslist.board.BbsBoardViewModel
-import com.websarva.wings.android.slevo.ui.bbslist.board.CategorisedBoardListScreen
 import com.websarva.wings.android.slevo.ui.bbslist.category.BoardCategoryListViewModel
-import com.websarva.wings.android.slevo.ui.bbslist.service.AddBbsDialog
-import com.websarva.wings.android.slevo.ui.bbslist.service.DeleteBbsDialog
-import slevo.composeapp.category.CategoryListScreen
-import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListScreen
-import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListTopBarScreen
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListViewModel
-import com.websarva.wings.android.slevo.ui.common.SelectedTopBarScreen
-import com.websarva.wings.android.slevo.ui.common.mergeScaffoldPaddingValues
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.util.isInRoute
 import kotlinx.coroutines.launch
+import slevo.composeapp.boardlist.BoardListScreen
+import slevo.composeapp.category.CategoryListScreen
+import slevo.composeapp.service.ServiceListScaffold
 
 /** 登録済みサービス、カテゴリ、板一覧のナビゲーション先を構成する。 */
-@OptIn(ExperimentalMaterial3Api::class)
 fun NavGraphBuilder.addRegisteredBBSNavigation(
     appChromePadding: PaddingValues,
     navController: NavHostController,
-    openDrawer: () -> Unit,
     tabSessionStore: TabSessionStore,
 ) {
     navigation<AppRoute.BbsServiceGroup>(
@@ -119,47 +103,17 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
             }
         ) {
             val viewModel: ServiceListViewModel = hiltViewModel()
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.state.collectAsState()
 
-            Scaffold(
-                topBar = {
-                    Box {
-                        // 通常モードの AppBar
-                        AnimatedVisibility(
-                            visible = !uiState.selectMode,
-                            enter = fadeIn(),
-                            exit = fadeOut()
-                        ) {
-                            ServiceListTopBarScreen(
-                                onNavigationClick = openDrawer,
-                                onAddClick = { viewModel.toggleAddDialog(true) },
-                                onSearchClick = {}
-                            )
-                        }
-                        // 編集モードの AppBar（上からスライドダウン）
-                        AnimatedVisibility(
-                            visible = uiState.selectMode,
-                            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
-                            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
-                        ) {
-                            SelectedTopBarScreen(
-                                onBack = { viewModel.toggleSelectMode(false) },
-                                selectedCount = uiState.selected.size
-                            )
-                        }
-                    }
-                },
-            ) { innerPadding ->
-                val contentPadding = mergeScaffoldPaddingValues(innerPadding, appChromePadding)
-                ServiceListScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                    uiState = uiState,
-                    onClick = { service ->
-                        if (service.menuUrl != null) {
+            ServiceListScaffold(
+                state = uiState,
+                onServiceClick = { service ->
+                    val serviceId = viewModel.serviceIdFor(service.key)
+                    if (serviceId != null) {
+                        if (viewModel.menuUrlFor(service.key) != null) {
                             navController.navigate(
                                 AppRoute.BoardCategoryList(
-                                    serviceId = service.serviceId,
+                                    serviceId = serviceId,
                                     serviceName = service.name
                                 )
                             ) {
@@ -168,7 +122,7 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                         } else {
                             navController.navigate(
                                 AppRoute.BoardListByCategory(
-                                    serviceId = service.serviceId,
+                                    serviceId = serviceId,
                                     categoryId = 0L,
                                     serviceName = service.name,
                                     categoryName = ""
@@ -177,44 +131,31 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
                                 launchSingleTop = true
                             }
                         }
-                    },
-                    onLongClick = { serviceId ->
+                    }
+                },
+                onServiceLongClick = { service ->
+                    if (!viewModel.state.value.selectMode) {
                         viewModel.toggleSelectMode(true)
-                        viewModel.toggleSelect(serviceId)
-                    },
-                )
+                    }
+                    viewModel.toggleSelect(service.key)
+                },
+                onExitSelection = { viewModel.toggleSelectMode(false) },
+                onAddClick = { viewModel.toggleAddDialog(true) },
+                onUrlChange = viewModel::updateEnteredUrl,
+                onAddConfirm = {
+                    viewModel.addOrUpdateService(uiState.enteredUrl)
+                    viewModel.onAddConfirmed()
+                },
+                onAddDismiss = { viewModel.toggleAddDialog(false) },
+                onDeleteConfirm = { viewModel.removeSelectedServices() },
+                onDeleteDismiss = { viewModel.toggleDeleteDialog(false) },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = appChromePadding,
+            )
 
-                if (uiState.showAddDialog) {
-                    AddBbsDialog(
-                        onDismissRequest = { viewModel.toggleAddDialog(false) },
-                        enteredUrl = uiState.enteredUrl,
-                        onUrlChange = { viewModel.updateEnteredUrl(it) },
-                        onCancel = { viewModel.toggleAddDialog(false) },
-                        onAdd = {
-                            viewModel.addOrUpdateService(uiState.enteredUrl)
-                            // ダイアログ閉じ＆入力クリア
-                            viewModel.toggleAddDialog(false)
-                            viewModel.updateEnteredUrl("")
-                        }
-                    )
-                }
-
-                if (uiState.showDeleteDialog) {
-                    DeleteBbsDialog(
-                        onDismissRequest = { viewModel.toggleDeleteDialog(false) },
-                        onDelete = {
-                            viewModel.removeSelectedServices()
-                            viewModel.toggleDeleteDialog(false)
-                        },
-                        selectedCount = uiState.selected.size
-                    )
-                }
-
-                // selectMode が true の間は「戻る」をキャッチして解除だけ行う
-                BackHandler(enabled = uiState.selectMode) {
-                    viewModel.toggleSelectMode(false)
-                    // 必要なら選択リストもクリア
-                }
+            // selectMode が true の間は「戻る」をキャッチして解除だけ行う
+            BackHandler(enabled = uiState.selectMode) {
+                viewModel.toggleSelectMode(false)
             }
         }
         //カテゴリ一覧
@@ -256,49 +197,35 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
             popExitTransition = { defaultPopExitTransition() }
         ) {
             val viewModel: BbsBoardViewModel = hiltViewModel()
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.state.collectAsState()
             val coroutineScope = rememberCoroutineScope()
 
-            Scaffold(
-                topBar = {
-                    BbsListTopBarScreen(
-                        title = if (uiState.categoryName.isNotBlank()) {
-                            "${uiState.serviceName} > ${uiState.categoryName}"
-                        } else {
-                            uiState.serviceName
-                        },
-                        onNavigationClick = openDrawer,
-                        onSearchClick = {},
-                        onBack = { navController.popBackStack() },
-                    )
-                },
-            ) { innerPadding ->
-                val contentPadding = mergeScaffoldPaddingValues(innerPadding, appChromePadding)
-                CategorisedBoardListScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                    boards = uiState.boards,
-                    onBoardClick = { board ->
-                        coroutineScope.launch {
-                            val route = tabSessionStore.normalizeBoardRouteForNavigation(
-                                AppRoute.Board(
-                                    boardId = board.boardId,
-                                    boardName = board.name,
-                                    boardUrl = board.url
-                                )
+            BoardListScreen(
+                state = uiState,
+                onBoardClick = { board ->
+                    val boardId = board.key.toLongOrNull() ?: return@BoardListScreen
+                    coroutineScope.launch {
+                        val route = tabSessionStore.normalizeBoardRouteForNavigation(
+                            AppRoute.Board(
+                                boardId = boardId,
+                                boardName = board.name,
+                                boardUrl = board.url
                             )
-                            tabSessionStore.registerAndSelectBoardRoute(route)
-                            navController.navigateToBoardScreen(route) {
-                                popUpTo(route) {
-                                    inclusive = false
-                                    saveState = true
-                                }
-                                restoreState = true
+                        )
+                        tabSessionStore.registerAndSelectBoardRoute(route)
+                        navController.navigateToBoardScreen(route) {
+                            popUpTo(route) {
+                                inclusive = false
+                                saveState = true
                             }
+                            restoreState = true
                         }
                     }
-                )
-            }
+                },
+                modifier = Modifier.fillMaxSize(),
+                onBack = { navController.popBackStack() },
+                contentPadding = appChromePadding,
+            )
         }
     }
 }

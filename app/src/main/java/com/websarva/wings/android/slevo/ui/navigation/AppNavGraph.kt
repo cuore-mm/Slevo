@@ -121,7 +121,6 @@ fun AppNavGraph(
         addRegisteredBBSNavigation(
             appChromePadding = appChromePadding,
             navController = navController,
-            openDrawer = openDrawer,
             tabSessionStore = tabSessionStore
         )
         //スレッド一覧

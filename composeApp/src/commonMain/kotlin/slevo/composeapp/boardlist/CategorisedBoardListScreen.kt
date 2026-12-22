@@ -1,4 +1,4 @@
-package com.websarva.wings.android.slevo.ui.bbslist.board
+package slevo.composeapp.boardlist
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,30 +20,36 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.ui.common.addPaddingValues
+import com.websarva.wings.android.slevo.ui.theme.slevoLightColorScheme
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import slevo.board.BoardListItem
 
 /** カテゴリに属する板を2列の行へ変換して表示する。 */
 @Composable
 fun CategorisedBoardListScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
-    boards:  List<BoardInfo>,
-    onBoardClick: (BoardInfo) -> Unit
+    boards: List<BoardListItem>,
+    onBoardClick: (BoardListItem) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
+    // --- Two-column rows ---
     // 2つずつのリストに変換。最後の要素が単数の場合は null 埋め。
     val rows = boards.chunked(2).map { row ->
         Pair(row.getOrNull(0), row.getOrNull(1))
     }
 
+    // --- Grid layout ---
     LazyColumn(
         modifier = modifier.consumeWindowInsets(contentPadding),
         contentPadding = addPaddingValues(
             base = PaddingValues(8.dp),
             additional = contentPadding,
         ),
+        state = listState,
     ) {
         itemsIndexed(rows) { index, (left, right) ->
             Row(
@@ -68,17 +76,18 @@ fun CategorisedBoardListScreen(
             }
             // 各行の下の横線
             if (index < rows.lastIndex) {
-                HorizontalDivider()
+                HorizontalDivider(modifier = Modifier.testTag("board-divider"))
             }
         }
     }
 }
 
+/** 板1件を板名だけで表示し、null のセルは空のままにする。 */
 @Composable
 fun CategorisedBoardItem(
     modifier: Modifier = Modifier,
-    board: BoardInfo?,
-    onClick: (BoardInfo) -> Unit
+    board: BoardListItem?,
+    onClick: (BoardListItem) -> Unit
 ) {
     Box(
         modifier = modifier
@@ -103,14 +112,16 @@ fun CategorisedBoardItem(
 
 @Preview(showBackground = true)
 @Composable
-fun CategorisedBoardItemPreview(){
-    val board = BoardInfo(
-        name = "Test Board",
-        url = "https://example.com/test",
-        boardId = 10,
-    )
-    CategorisedBoardItem(
-        board = board,
-        onClick = {}
-    )
+fun CategorisedBoardItemPreview() {
+    MaterialTheme(colorScheme = slevoLightColorScheme()) {
+        val board = BoardListItem(
+            key = "10",
+            name = "Test Board",
+            url = "https://example.com/test",
+        )
+        CategorisedBoardItem(
+            board = board,
+            onClick = {}
+        )
+    }
 }

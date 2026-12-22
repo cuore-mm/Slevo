@@ -8,12 +8,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import slevo.composeapp.generated.resources.Res
+import slevo.composeapp.generated.resources.back
+import slevo.composeapp.generated.resources.selected_count_label
 
+/** 選択モードの件数と選択解除用の戻るボタンを表示するTopBar。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectedTopBarScreen(
@@ -26,13 +29,13 @@ fun SelectedTopBarScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = ArrowBackIosCentered,
-                    contentDescription = stringResource(R.string.back)
+                    contentDescription = stringResource(Res.string.back)
                 )
             }
         },
         title = {
             Text(
-                text = "$selectedCount" + stringResource(R.string.selected_count_label),
+                text = "$selectedCount" + stringResource(Res.string.selected_count_label),
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium
             )
