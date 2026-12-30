@@ -198,6 +198,7 @@ fun BoardScaffold(
 
         // --- Shared overlays and controller state ---
         val bookmarkSheetState = rememberModalBottomSheetState()
+        val threadInfoBookmarkSheetState = rememberModalBottomSheetState()
         val tabListSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var showTabListSheet by rememberSaveable { mutableStateOf(false) }
         var showUrlDialog by rememberSaveable { mutableStateOf(false) }
@@ -478,6 +479,10 @@ fun BoardScaffold(
                             tabSessionStore = tabSessionStore,
                             currentScreenRoute = boardRoute,
                             showBoardAction = false,
+                            bookmarkStatus = uiState.threadInfoBookmarkStatusState,
+                            onBookmarkClick = {
+                                routeViewModel.openThreadInfoBookmarkSheet(tab.boardUrl)
+                            },
                         )
                         BoardInfoBottomSheet(
                             showBoardInfoSheet = uiState.showBoardInfoSheet,
@@ -485,6 +490,10 @@ fun BoardScaffold(
                             boardName = uiState.boardInfo.name,
                             serviceName = uiState.serviceName,
                             boardUrl = uiState.boardInfo.url,
+                            bookmarkStatus = uiState.bookmarkStatusState,
+                            onBookmarkClick = {
+                                routeViewModel.openBookmarkSheet(tab.boardUrl)
+                            },
                         )
                     }
                 }
@@ -496,6 +505,11 @@ fun BoardScaffold(
                 sheetState = bookmarkSheetState,
                 holder = routeViewModel.bookmarkSheetHolderFor(settledTab.boardUrl),
                 uiState = settledUiState.bookmarkSheetState,
+            )
+            BookmarkSheetHost(
+                sheetState = threadInfoBookmarkSheetState,
+                holder = routeViewModel.threadInfoBookmarkSheetHolderFor(settledTab.boardUrl),
+                uiState = settledUiState.threadInfoBookmarkSheetState,
             )
 
             val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

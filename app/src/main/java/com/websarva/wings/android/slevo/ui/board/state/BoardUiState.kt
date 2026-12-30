@@ -22,6 +22,8 @@ data class BoardUiState(
     val showSortSheet: Boolean = false,
     val showThreadInfoSheet: Boolean = false,
     val threadInfoSheetTarget: ThreadInfo = ThreadInfo(),
+    val threadInfoBookmarkStatusState: BookmarkStatusState = BookmarkStatusState(),
+    val threadInfoBookmarkSheetState: BookmarkSheetUiState = BookmarkSheetUiState(),
     val serviceName: String = "",
     val showBoardInfoSheet: Boolean = false,
     val showMoreSheet: Boolean = false,

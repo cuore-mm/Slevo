@@ -4,6 +4,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.text.input.TextFieldValue
 import com.websarva.wings.android.slevo.data.model.TabPage
 import com.websarva.wings.android.slevo.data.model.ThreadId
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
 import com.websarva.wings.android.slevo.ui.tabs.model.ThreadTabInfo
 
@@ -30,6 +32,10 @@ data class TabListUiState(
     val removingThreadTabKeys: Set<String> = emptySet(),
     val detailBoardTab: BoardTabInfo? = null,
     val detailThreadTab: ThreadTabInfo? = null,
+    val detailBoardBookmarkStatus: BookmarkStatusState = BookmarkStatusState(),
+    val detailThreadBookmarkStatus: BookmarkStatusState = BookmarkStatusState(),
+    val detailBoardBookmarkSheetState: BookmarkSheetUiState = BookmarkSheetUiState(),
+    val detailThreadBookmarkSheetState: BookmarkSheetUiState = BookmarkSheetUiState(),
     val showBoardInfoBottomSheet: Boolean = false,
     val showThreadInfoBottomSheet: Boolean = false,
     val isUrlValidating: Boolean = false,

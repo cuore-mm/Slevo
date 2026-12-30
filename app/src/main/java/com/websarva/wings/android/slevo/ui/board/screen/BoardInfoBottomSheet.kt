@@ -6,6 +6,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,13 +26,14 @@ import com.websarva.wings.android.slevo.ui.common.CopyItem
 import com.websarva.wings.android.slevo.ui.common.InfoActionButton
 import com.websarva.wings.android.slevo.ui.common.InfoBottomSheetContent
 import com.websarva.wings.android.slevo.ui.common.SlevoBottomSheet
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
 import com.websarva.wings.android.slevo.ui.util.ExternalBrowserUtil
 
 /**
  * 板情報を表示するボトムシートを制御する。
  *
  * 板名をタイトル、サービス名をサブ情報として表示し、
- * コピー・外部ブラウザ・共有のアクションを提供する。
+ * ブックマーク・コピー・外部ブラウザ・共有のアクションを提供する。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,12 +43,19 @@ fun BoardInfoBottomSheet(
     boardName: String,
     serviceName: String,
     boardUrl: String,
+    bookmarkStatus: BookmarkStatusState,
+    onBookmarkClick: () -> Unit,
 ) {
     // --- Sheet state ---
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showCopyDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val noBrowserMessage = stringResource(R.string.no_browser_app_found)
+    val bookmarkIcon = if (bookmarkStatus.isBookmarked) {
+        Icons.Filled.Star
+    } else {
+        Icons.Outlined.StarOutline
+    }
 
     // --- Sheet content ---
     if (showBoardInfoSheet) {
@@ -64,6 +74,14 @@ fun BoardInfoBottomSheet(
                     }
                 },
                 actionButtons = listOf(
+                    InfoActionButton(
+                        icon = bookmarkIcon,
+                        label = stringResource(R.string.bookmark),
+                        onClick = {
+                            onBookmarkClick()
+                            onDismissRequest()
+                        }
+                    ),
                     InfoActionButton(
                         icon = Icons.Filled.ContentCopy,
                         label = stringResource(R.string.copy),
@@ -151,5 +169,7 @@ private fun BoardInfoBottomSheetPreview() {
         boardName = "なんでも実況J",
         serviceName = "5ch.net",
         boardUrl = "https://example.com/board",
+        bookmarkStatus = BookmarkStatusState(),
+        onBookmarkClick = {},
     )
 }

@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +44,7 @@ import com.websarva.wings.android.slevo.ui.common.CopyItem
 import com.websarva.wings.android.slevo.ui.common.InfoActionButton
 import com.websarva.wings.android.slevo.ui.common.InfoBottomSheetContent
 import com.websarva.wings.android.slevo.ui.common.SlevoBottomSheet
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.navigation.showBoardScreenForTabSelection
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
@@ -68,6 +71,8 @@ fun ThreadInfoBottomSheet(
     tabSessionStore: TabSessionStore? = null,
     currentScreenRoute: AppRoute? = null,
     showBoardAction: Boolean = true,
+    bookmarkStatus: BookmarkStatusState = BookmarkStatusState(),
+    onBookmarkClick: () -> Unit = {},
 ) {
     // --- Sheet state ---
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -92,6 +97,11 @@ fun ThreadInfoBottomSheet(
                 threadInfo = threadInfo,
                 boardName = boardInfo.name,
                 showBoardAction = showBoardAction,
+                bookmarkStatus = bookmarkStatus,
+                onBookmarkClick = {
+                    onBookmarkClick()
+                    onDismissRequest()
+                },
                 onBoardClick = {
                     coroutineScope.launch {
                         val route = tabSessionStore?.normalizeBoardRouteForNavigation(
@@ -188,6 +198,8 @@ private fun ThreadInfoBottomSheetContent(
     threadInfo: ThreadInfo,
     boardName: String,
     showBoardAction: Boolean = true,
+    bookmarkStatus: BookmarkStatusState = BookmarkStatusState(),
+    onBookmarkClick: () -> Unit,
     onBoardClick: () -> Unit,
     onOpenBrowserClick: () -> Unit,
     onCopyClick: () -> Unit,
@@ -237,7 +249,19 @@ private fun ThreadInfoBottomSheetContent(
     }
 
     // --- アクションボタン ---
+    val bookmarkIcon = if (bookmarkStatus.isBookmarked) {
+        Icons.Filled.Star
+    } else {
+        Icons.Outlined.StarOutline
+    }
     val actionButtons = buildList {
+        add(
+            InfoActionButton(
+                icon = bookmarkIcon,
+                label = stringResource(R.string.bookmark),
+                onClick = onBookmarkClick
+            )
+        )
         // 板画面から開いた場合は板遷移ボタンを省略する。
         if (showBoardAction) {
             add(
@@ -297,6 +321,8 @@ fun ThreadInfoBottomSheetContentPreview() {
             date = ThreadDate(2024, 5, 1, 12, 34, "水")
         ),
         boardName = "なんでも実況J",
+        bookmarkStatus = BookmarkStatusState(),
+        onBookmarkClick = {},
         onBoardClick = {},
         onOpenBrowserClick = {},
         onCopyClick = {},

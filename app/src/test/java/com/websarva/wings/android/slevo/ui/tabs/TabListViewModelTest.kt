@@ -3,8 +3,18 @@ package com.websarva.wings.android.slevo.ui.tabs
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bbs.BoardEntity
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.BoardBookmarkGroupEntity
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.BoardWithBookmarkAndGroup
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.BookmarkBoardEntity
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.BookmarkWithGroup
 import com.websarva.wings.android.slevo.data.model.TabPage
+import com.websarva.wings.android.slevo.data.repository.BookmarkBoardRepository
+import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
 import com.websarva.wings.android.slevo.testutil.MainDispatcherRule
+import com.websarva.wings.android.slevo.ui.common.bookmark.BoardTarget
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkBottomSheetStateHolder
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.tabs.component.TabListAnimationDefaults
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
@@ -14,9 +24,11 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,15 +48,29 @@ class TabListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val tabSessionStore = mockk<TabSessionStore>(relaxed = true)
+    private val bookmarkBoardRepository = mockk<BookmarkBoardRepository>()
+    private val threadBookmarkRepository = mockk<ThreadBookmarkRepository>()
     private val openBoardTabs = MutableStateFlow<List<BoardTabInfo>>(emptyList())
     private val openThreadTabs = MutableStateFlow<List<ThreadTabInfo>>(emptyList())
 
     init {
         every { tabSessionStore.openBoardTabs } returns openBoardTabs
         every { tabSessionStore.openThreadTabs } returns openThreadTabs
+        every { tabSessionStore.boardBookmarkSheetHolder(any()).uiState } returns
+            MutableStateFlow(BookmarkSheetUiState())
+        every { tabSessionStore.threadBookmarkSheetHolder(any()).uiState } returns
+            MutableStateFlow(BookmarkSheetUiState())
+        every { bookmarkBoardRepository.getBoardWithBookmarkAndGroupByUrlFlow(any()) } returns flowOf(null)
+        every { threadBookmarkRepository.getBookmarkWithGroup(any(), any()) } returns flowOf(null)
     }
 
-    private val viewModel by lazy { TabListViewModel(tabSessionStore) }
+    private val viewModel by lazy {
+        TabListViewModel(
+            tabSessionStore = tabSessionStore,
+            bookmarkBoardRepository = bookmarkBoardRepository,
+            threadBookmarkRepository = threadBookmarkRepository,
+        )
+    }
 
     /** その他メニューのアンカー位置を設定した状態を返す。 */
     private fun showBulkCloseMenu() {
@@ -355,6 +381,64 @@ class TabListViewModelTest {
         assertNull(state.selectedBoardTab)
         assertEquals(tab, state.detailBoardTab)
         assertTrue(state.showBoardInfoBottomSheet)
+    }
+
+    /**
+     * 詳細表示した板タブのブックマーク状態が Repository の内容から反映されることを確認する。
+     */
+    @Test
+    fun openSelectedTabDetail_reflectsBoardBookmarkStatus() = runTest {
+        val tab = BoardTabInfo(boardId = 1, boardName = "Test", boardUrl = "https://example.com/test/", serviceName = "example.com")
+        val group = BoardBookmarkGroupEntity(groupId = 3, name = "fav", colorName = "red", sortOrder = 0)
+        every { bookmarkBoardRepository.getBoardWithBookmarkAndGroupByUrlFlow(tab.boardUrl) } returns flowOf(
+            BoardWithBookmarkAndGroup(
+                board = BoardEntity(boardId = 1, serviceId = 1, url = tab.boardUrl, name = tab.boardName),
+                bookmarkWithGroup = BookmarkWithGroup(
+                    bookmark = BookmarkBoardEntity(boardId = 1, groupId = 3),
+                    group = group,
+                ),
+            )
+        )
+        viewModel.onBoardTabLongPressed(tab, IntRect(0, 0, 100, 100))
+
+        viewModel.openSelectedTabDetail()
+        runCurrent()
+
+        val bookmarkStatus = viewModel.uiState.first().detailBoardBookmarkStatus
+        assertTrue(bookmarkStatus.isBookmarked)
+        assertEquals(group, bookmarkStatus.selectedGroup)
+    }
+
+    /**
+     * 詳細表示中の板タブからグループ選択シートを現在のグループ付きで開けることを確認する。
+     */
+    @Test
+    fun openDetailBoardBookmarkSheet_opensHolderWithCurrentGroup() = runTest {
+        val tab = BoardTabInfo(boardId = 1, boardName = "Test", boardUrl = "https://example.com/test/", serviceName = "example.com")
+        val group = BoardBookmarkGroupEntity(groupId = 3, name = "fav", colorName = "red", sortOrder = 0)
+        val holder = mockk<BookmarkBottomSheetStateHolder>(relaxed = true)
+        every { holder.uiState } returns MutableStateFlow(BookmarkSheetUiState())
+        every { tabSessionStore.boardBookmarkSheetHolder(tab.boardUrl) } returns holder
+        every { bookmarkBoardRepository.getBoardWithBookmarkAndGroupByUrlFlow(tab.boardUrl) } returns flowOf(
+            BoardWithBookmarkAndGroup(
+                board = BoardEntity(boardId = 1, serviceId = 1, url = tab.boardUrl, name = tab.boardName),
+                bookmarkWithGroup = BookmarkWithGroup(
+                    bookmark = BookmarkBoardEntity(boardId = 1, groupId = 3),
+                    group = group,
+                ),
+            )
+        )
+        viewModel.onBoardTabLongPressed(tab, IntRect(0, 0, 100, 100))
+        viewModel.openSelectedTabDetail()
+        runCurrent()
+
+        viewModel.openDetailBoardBookmarkSheet()
+
+        val opened = slot<List<com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkTarget>>()
+        verify { holder.open(capture(opened)) }
+        val target = opened.captured.single() as BoardTarget
+        assertEquals(tab.boardUrl, target.boardInfo.url)
+        assertEquals(3L, target.currentGroupId)
     }
 
     // --- BottomSheet ---

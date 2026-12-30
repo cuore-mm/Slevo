@@ -2,11 +2,15 @@ package com.websarva.wings.android.slevo.ui.board.viewmodel
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.BookmarkThreadEntity
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.ThreadBookmarkGroupEntity
+import com.websarva.wings.android.slevo.data.datasource.local.entity.bookmark.ThreadBookmarkWithGroup
 import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.data.model.ThreadInfo
 import com.websarva.wings.android.slevo.data.repository.BoardRepository
 import com.websarva.wings.android.slevo.data.repository.BookmarkBoardRepository
 import com.websarva.wings.android.slevo.data.repository.NgRepository
+import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
 import com.websarva.wings.android.slevo.data.repository.SettingsRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadHistoryRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadStateRepository
@@ -146,6 +150,43 @@ class BoardRouteViewModelTest {
     }
 
     @Test
+    fun openThreadInfoSheet_reflectsThreadBookmarkStatus() = runTest {
+        val tab = boardTab("https://example.com/test/", "board")
+        val dependencies = mockDependencies(listOf(tab), tab.boardUrl)
+        val group = ThreadBookmarkGroupEntity(groupId = 4, name = "fav", colorName = "blue", sortOrder = 0)
+        every {
+            dependencies.threadBookmarkRepository.getBookmarkWithGroup("123", tab.boardUrl)
+        } returns flowOf(
+            ThreadBookmarkWithGroup(
+                bookmark = BookmarkThreadEntity(
+                    threadKey = "123",
+                    boardUrl = tab.boardUrl,
+                    boardId = tab.boardId,
+                    groupId = 4,
+                    title = "thread",
+                    boardName = tab.boardName,
+                    resCount = 10,
+                ),
+                group = group,
+            )
+        )
+        val viewModel = dependencies.createViewModel()
+        val uiState = viewModel.uiStateFor(tab.boardUrl)
+        val collectJob = backgroundScope.launch { uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.openThreadInfoSheet(
+            tab.boardUrl,
+            ThreadInfo(title = "thread", key = "123", resCount = 10),
+        )
+        advanceUntilIdle()
+
+        assertTrue(uiState.value.threadInfoBookmarkStatusState.isBookmarked)
+        assertEquals(group, uiState.value.threadInfoBookmarkStatusState.selectedGroup)
+        collectJob.cancelAndJoin()
+    }
+
+    @Test
     fun moreSheet_openAndClose_updatesOnlyTargetTab() {
         val firstTab = boardTab("https://example.com/first/", "first")
         val secondTab = boardTab("https://example.com/second/", "second")
@@ -214,6 +255,7 @@ class BoardRouteViewModelTest {
         every { store.selectedBoardTabKey } returns selectedKey
         every { store.boardSessionStates } returns sessionStates
         every { store.boardBookmarkSheetHolder(any()).uiState } returns MutableStateFlow(com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState())
+        every { store.threadBookmarkSheetHolder(any()).uiState } returns MutableStateFlow(com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState())
         every { store.boardPostDialogController(any()) } returns mockk(relaxed = true)
         every { store.boardPostDialogSuccessEvents(any()) } returns MutableSharedFlow()
         every { store.getBoardSessionState(any()) } answers { sessionStates.value[firstArg<String>()] ?: BoardSessionState() }
@@ -273,6 +315,8 @@ class BoardRouteViewModelTest {
 
         val bookmarkBoardRepository = mockk<BookmarkBoardRepository>()
         every { bookmarkBoardRepository.getBoardWithBookmarkAndGroupByUrlFlow(any()) } returns flowOf(null)
+        val threadBookmarkRepository = mockk<ThreadBookmarkRepository>()
+        every { threadBookmarkRepository.getBookmarkWithGroup(any(), any()) } returns flowOf(null)
 
         val ngRepository = mockk<NgRepository>()
         every { ngRepository.observeNgs() } returns flowOf(emptyList())
@@ -294,6 +338,7 @@ class BoardRouteViewModelTest {
             boardRefreshCancelled = boardRefreshCancelled,
             boardRepository = boardRepository,
             bookmarkBoardRepository = bookmarkBoardRepository,
+            threadBookmarkRepository = threadBookmarkRepository,
             ngRepository = ngRepository,
             settingsRepository = settingsRepository,
             historyRepository = historyRepository,
@@ -311,6 +356,7 @@ class BoardRouteViewModelTest {
         val boardRefreshCancelled: MutableStateFlow<Boolean>,
         val boardRepository: BoardRepository,
         val bookmarkBoardRepository: BookmarkBoardRepository,
+        val threadBookmarkRepository: ThreadBookmarkRepository,
         val ngRepository: NgRepository,
         val settingsRepository: SettingsRepository,
         val historyRepository: ThreadHistoryRepository,
@@ -323,6 +369,7 @@ class BoardRouteViewModelTest {
                 tabSessionStore = store,
                 boardRepository = boardRepository,
                 bookmarkBoardRepository = bookmarkBoardRepository,
+                threadBookmarkRepository = threadBookmarkRepository,
                 ngRepository = ngRepository,
                 settingsRepository = settingsRepository,
                 historyRepository = historyRepository,

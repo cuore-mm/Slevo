@@ -762,6 +762,10 @@ fun ThreadScaffold(
                 navController = navController,
                 tabSessionStore = tabSessionStore,
                 currentScreenRoute = threadRoute,
+                bookmarkStatus = settledUiState.bookmarkStatusState,
+                onBookmarkClick = {
+                    routeViewModel.openBookmarkSheet(settledTab.id.value)
+                },
             )
 
             // --- Image menu state ---

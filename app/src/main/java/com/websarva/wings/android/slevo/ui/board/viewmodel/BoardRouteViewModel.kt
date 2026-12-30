@@ -13,13 +13,16 @@ import com.websarva.wings.android.slevo.data.repository.BoardRepository
 import com.websarva.wings.android.slevo.data.repository.BookmarkBoardRepository
 import com.websarva.wings.android.slevo.data.repository.NgRepository
 import com.websarva.wings.android.slevo.data.repository.SettingsRepository
+import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadHistoryRepository
 import com.websarva.wings.android.slevo.data.repository.ThreadStateRepository
 import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
 import com.websarva.wings.android.slevo.ui.board.state.ThreadSortKey
 import com.websarva.wings.android.slevo.ui.common.bookmark.BoardTarget
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkBottomSheetStateHolder
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
+import com.websarva.wings.android.slevo.ui.common.bookmark.ThreadTarget
 import com.websarva.wings.android.slevo.ui.common.postdialog.PostDialogController
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
 import com.websarva.wings.android.slevo.ui.tabs.session.BoardSessionState
@@ -32,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -52,6 +56,7 @@ class BoardRouteViewModel @Inject constructor(
     private val tabSessionStore: TabSessionStore,
     private val boardRepository: BoardRepository,
     private val bookmarkBoardRepository: BookmarkBoardRepository,
+    private val threadBookmarkRepository: ThreadBookmarkRepository,
     private val ngRepository: NgRepository,
     private val settingsRepository: SettingsRepository,
     private val historyRepository: ThreadHistoryRepository,
@@ -88,6 +93,13 @@ class BoardRouteViewModel @Inject constructor(
     fun bookmarkSheetHolderFor(tabKey: String): BookmarkBottomSheetStateHolder =
         tabSessionStore.boardBookmarkSheetHolder(tabKey)
 
+    /** 指定板タブで長押し中のスレッド用ブックマークシート holder を返す。 */
+    fun threadInfoBookmarkSheetHolderFor(tabKey: String): BookmarkBottomSheetStateHolder? {
+        val threadKey = uiStateFor(tabKey).value.threadInfoSheetTarget.key
+        if (threadKey.isBlank()) return null
+        return tabSessionStore.threadBookmarkSheetHolder(threadKey)
+    }
+
     /** 指定板タブの投稿ダイアログコントローラを返す。 */
     fun postDialogActionsFor(tabKey: String): PostDialogController =
         tabSessionStore.boardPostDialogController(tabKey)
@@ -107,6 +119,23 @@ class BoardRouteViewModel @Inject constructor(
                 BoardTarget(
                     boardInfo = boardInfo,
                     currentGroupId = state.bookmarkStatusState.selectedGroup?.id,
+                )
+            )
+        )
+    }
+
+    /** 指定板タブで長押し中のスレッドのブックマークシートを開く。 */
+    fun openThreadInfoBookmarkSheet(tabKey: String) {
+        val state = uiStateFor(tabKey).value
+        val boardInfo = state.boardInfo
+        val threadInfo = state.threadInfoSheetTarget
+        if (boardInfo.url.isBlank() || threadInfo.key.isBlank()) return
+        tabSessionStore.threadBookmarkSheetHolder(threadInfo.key).open(
+            listOf(
+                ThreadTarget(
+                    boardInfo = boardInfo,
+                    threadInfo = threadInfo,
+                    currentGroupId = state.threadInfoBookmarkStatusState.selectedGroup?.id,
                 )
             )
         )
@@ -227,6 +256,32 @@ class BoardRouteViewModel @Inject constructor(
                     }
             }
         }
+        // スレ情報シート対象のブックマーク状態と、そのスレッド用ブックマークシート状態を購読する。
+        val threadInfoBookmarkStatusFlow = combine(tabFlow, sessionFlow) { tab, session ->
+            tab?.boardUrl.orEmpty() to session.threadInfoSheetTarget.key
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { (boardUrl, threadKey) ->
+                if (boardUrl.isBlank() || threadKey.isBlank()) {
+                    flowOf(BookmarkStatusState())
+                } else {
+                    threadBookmarkRepository.getBookmarkWithGroup(threadKey, boardUrl)
+                        .map { threadWithBookmark ->
+                            val group = threadWithBookmark?.group
+                            BookmarkStatusState(isBookmarked = group != null, selectedGroup = group)
+                        }
+                }
+            }
+        val threadInfoBookmarkSheetStateFlow = sessionFlow
+            .map { it.threadInfoSheetTarget.key }
+            .distinctUntilChanged()
+            .flatMapLatest { threadKey ->
+                if (threadKey.isBlank()) {
+                    flowOf(BookmarkSheetUiState())
+                } else {
+                    tabSessionStore.threadBookmarkSheetHolder(threadKey).uiState
+                }
+            }
         val settingsFlow = settingsRepository.observeGestureSettings()
         val threadsFlow = tabFlow.flatMapLatest { tab ->
             if (tab == null) {
@@ -271,23 +326,34 @@ class BoardRouteViewModel @Inject constructor(
             }
         }
 
+        val bookmarkStatusesFlow = combine(
+            bookmarkStatusFlow,
+            threadInfoBookmarkStatusFlow,
+        ) { boardStatus, threadInfoStatus ->
+            boardStatus to threadInfoStatus
+        }
         val baseUiStateFlow = combine(
             tabFlow,
             sessionFlow,
-            bookmarkStatusFlow,
+            bookmarkStatusesFlow,
             settingsFlow,
             threadsFlow,
-        ) { tab, session, bookmarkStatus, gestureSettings, threads ->
+        ) { tab, session, bookmarkStatuses, gestureSettings, threads ->
             BoardRouteBaseUiStateInput(
                 tab = tab,
                 session = session,
-                bookmarkStatus = bookmarkStatus,
+                bookmarkStatus = bookmarkStatuses.first,
+                threadInfoBookmarkStatus = bookmarkStatuses.second,
                 gestureSettings = gestureSettings,
                 threads = threads,
             )
         }
 
-        return combine(baseUiStateFlow, bookmarkSheetStateFlow) { baseInput, bookmarkSheetState ->
+        return combine(
+            baseUiStateFlow,
+            bookmarkSheetStateFlow,
+            threadInfoBookmarkSheetStateFlow,
+        ) { baseInput, bookmarkSheetState, threadInfoBookmarkSheetState ->
             val tab = baseInput.tab ?: return@combine BoardUiState()
             val session = baseInput.session
             val boardInfo =
@@ -300,6 +366,8 @@ class BoardRouteViewModel @Inject constructor(
                 showSortSheet = session.showSortSheet,
                 showThreadInfoSheet = session.showThreadInfoSheet,
                 threadInfoSheetTarget = session.threadInfoSheetTarget,
+                threadInfoBookmarkStatusState = baseInput.threadInfoBookmarkStatus,
+                threadInfoBookmarkSheetState = threadInfoBookmarkSheetState,
                 serviceName = tab.serviceName.ifBlank { parseServiceName(tab.boardUrl) },
                 showBoardInfoSheet = session.showBoardInfoSheet,
                 showMoreSheet = session.showMoreSheet,
@@ -508,6 +576,7 @@ private data class BoardRouteBaseUiStateInput(
     val tab: BoardTabInfo?,
     val session: BoardSessionState,
     val bookmarkStatus: BookmarkStatusState,
+    val threadInfoBookmarkStatus: BookmarkStatusState,
     val gestureSettings: com.websarva.wings.android.slevo.data.model.GestureSettings,
     val threads: List<ThreadInfo>,
 )

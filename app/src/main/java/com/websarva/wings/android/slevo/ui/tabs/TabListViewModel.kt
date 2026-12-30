@@ -5,8 +5,16 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.data.model.TabPage
 import com.websarva.wings.android.slevo.data.model.ThreadId
+import com.websarva.wings.android.slevo.data.model.ThreadInfo
+import com.websarva.wings.android.slevo.data.repository.BookmarkBoardRepository
+import com.websarva.wings.android.slevo.data.repository.ThreadBookmarkRepository
+import com.websarva.wings.android.slevo.ui.common.bookmark.BoardTarget
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
+import com.websarva.wings.android.slevo.ui.common.bookmark.ThreadTarget
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.tabs.component.TabListAnimationDefaults
 import com.websarva.wings.android.slevo.ui.tabs.component.logTabReorder
@@ -15,9 +23,11 @@ import com.websarva.wings.android.slevo.ui.tabs.model.ThreadTabInfo
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.util.resolveUrl
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -34,10 +44,14 @@ import javax.inject.Inject
 @HiltViewModel
 class TabListViewModel @Inject constructor(
     val tabSessionStore: TabSessionStore,
+    private val bookmarkBoardRepository: BookmarkBoardRepository,
+    private val threadBookmarkRepository: ThreadBookmarkRepository,
 ) : ViewModel() {
 
     private val uiStateMutable = MutableStateFlow(TabListUiState())
     private var nextSearchFocusRequestId: Long = 0L
+    private var detailBoardBookmarkJob: Job? = null
+    private var detailThreadBookmarkJob: Job? = null
 
     val uiState: StateFlow<TabListUiState> = uiStateMutable.asStateFlow()
 
@@ -497,29 +511,132 @@ class TabListViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 選択中タブを詳細 BottomSheet 表示へ移す。
+     *
+     * 詳細タブのブックマーク状態とグループ選択シート状態を選択直後から購読し、
+     * 長押し選択解除後も詳細シートを維持する。
+     */
     fun openSelectedTabDetail() {
-        uiState.value.selectedBoardTab?.let {
+        // --- Board detail ---
+        uiState.value.selectedBoardTab?.let { tab ->
+            detailBoardBookmarkJob?.cancel()
+            detailThreadBookmarkJob?.cancel()
             uiStateMutable.update { state ->
                 state.copy(
-                    detailBoardTab = it,
+                    detailBoardTab = tab,
+                    detailBoardBookmarkStatus = BookmarkStatusState(),
+                    detailBoardBookmarkSheetState = BookmarkSheetUiState(),
                     showBoardInfoBottomSheet = true,
                     selectedBoardTab = null,
                     selectedThreadTab = null,
                     selectedTabBounds = null,
                 )
             }
+            detailBoardBookmarkJob = viewModelScope.launch {
+                combine(
+                    bookmarkBoardRepository.getBoardWithBookmarkAndGroupByUrlFlow(tab.boardUrl),
+                    tabSessionStore.boardBookmarkSheetHolder(tab.boardUrl).uiState,
+                ) { boardWithBookmark, sheetState ->
+                    val group = boardWithBookmark?.bookmarkWithGroup?.group
+                    BookmarkStatusState(
+                        isBookmarked = group != null,
+                        selectedGroup = group,
+                    ) to sheetState
+                }.collect { (bookmarkStatus, sheetState) ->
+                    uiStateMutable.update { state ->
+                        state.copy(
+                            detailBoardBookmarkStatus = bookmarkStatus,
+                            detailBoardBookmarkSheetState = sheetState,
+                        )
+                    }
+                }
+            }
         }
-        uiState.value.selectedThreadTab?.let {
+        // --- Thread detail ---
+        uiState.value.selectedThreadTab?.let { tab ->
+            detailBoardBookmarkJob?.cancel()
+            detailThreadBookmarkJob?.cancel()
             uiStateMutable.update { state ->
                 state.copy(
-                    detailThreadTab = it,
+                    detailThreadTab = tab,
+                    detailThreadBookmarkStatus = BookmarkStatusState(),
+                    detailThreadBookmarkSheetState = BookmarkSheetUiState(),
                     showThreadInfoBottomSheet = true,
                     selectedBoardTab = null,
                     selectedThreadTab = null,
                     selectedTabBounds = null,
                 )
             }
+            detailThreadBookmarkJob = viewModelScope.launch {
+                combine(
+                    threadBookmarkRepository.getBookmarkWithGroup(tab.threadKey, tab.boardUrl),
+                    tabSessionStore.threadBookmarkSheetHolder(tab.threadKey).uiState,
+                ) { threadWithBookmark, sheetState ->
+                    val group = threadWithBookmark?.group
+                    BookmarkStatusState(
+                        isBookmarked = group != null,
+                        selectedGroup = group,
+                    ) to sheetState
+                }.collect { (bookmarkStatus, sheetState) ->
+                    uiStateMutable.update { state ->
+                        state.copy(
+                            detailThreadBookmarkStatus = bookmarkStatus,
+                            detailThreadBookmarkSheetState = sheetState,
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    /**
+     * 詳細表示中の板タブのブックマークシートを開く。
+     */
+    fun openDetailBoardBookmarkSheet() {
+        val tab = uiState.value.detailBoardTab ?: return
+        if (tab.boardUrl.isBlank()) return
+        val boardInfo = BoardInfo(
+            boardId = tab.boardId,
+            name = tab.boardName,
+            url = tab.boardUrl,
+        )
+        tabSessionStore.boardBookmarkSheetHolder(tab.boardUrl).open(
+            listOf(
+                BoardTarget(
+                    boardInfo = boardInfo,
+                    currentGroupId = uiState.value.detailBoardBookmarkStatus.selectedGroup?.id,
+                )
+            )
+        )
+    }
+
+    /**
+     * 詳細表示中のスレッドタブのブックマークシートを開く。
+     */
+    fun openDetailThreadBookmarkSheet() {
+        val tab = uiState.value.detailThreadTab ?: return
+        if (tab.boardUrl.isBlank() || tab.threadKey.isBlank()) return
+        val boardKey = tab.boardUrl.substringAfterLast("/").removeSuffix("/")
+        val threadInfo = ThreadInfo(
+            title = tab.title,
+            key = tab.threadKey,
+            url = "${tab.boardUrl}test/read.cgi/$boardKey/${tab.threadKey}/",
+            resCount = tab.resCount,
+        )
+        tabSessionStore.threadBookmarkSheetHolder(tab.threadKey).open(
+            listOf(
+                ThreadTarget(
+                    boardInfo = BoardInfo(
+                        boardId = tab.boardId,
+                        name = tab.boardName,
+                        url = tab.boardUrl,
+                    ),
+                    threadInfo = threadInfo,
+                    currentGroupId = uiState.value.detailThreadBookmarkStatus.selectedGroup?.id,
+                )
+            )
+        )
     }
 
     /** 選択中タブの退出を開始し、選択状態を解除する。 */

@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import com.websarva.wings.android.slevo.data.model.TabPage
 import com.websarva.wings.android.slevo.data.model.ThreadInfo
 import com.websarva.wings.android.slevo.data.util.ThreadInfoDerivedCalculator
 import com.websarva.wings.android.slevo.ui.board.screen.BoardInfoBottomSheet
+import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetHost
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.navigation.showBoardScreenForTabSelection
 import com.websarva.wings.android.slevo.ui.navigation.showThreadScreenForTabSelection
@@ -85,7 +88,7 @@ import kotlin.math.roundToInt
  *
  * URL入力は検証に失敗した場合、ダイアログ内にエラーを表示する。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TabScreenContent(
     modifier: Modifier = Modifier,
@@ -109,6 +112,8 @@ fun TabScreenContent(
     val listUiState by tabListViewModel.uiState.collectAsStateWithLifecycle()
     val invalidUrlMessage = stringResource(R.string.invalid_url)
     val coroutineScope = rememberCoroutineScope()
+    val detailBoardBookmarkSheetState = rememberModalBottomSheetState()
+    val detailThreadBookmarkSheetState = rememberModalBottomSheetState()
     // --- Long-press preview state ---
     var longPressPreviewOffset by remember { mutableStateOf(Offset.Zero) }
 
@@ -480,11 +485,29 @@ fun TabScreenContent(
             TabDetailBottomSheets(
                 uiState = listUiState,
                 onDismissBoardSheet = { tabListViewModel.dismissBoardInfoBottomSheet() },
-                 onDismissThreadSheet = { tabListViewModel.dismissThreadInfoBottomSheet() },
-                 navController = navController,
-                 tabSessionStore = tabSessionStore,
-                 currentScreenRoute = currentScreenRoute,
-             )
+                onDismissThreadSheet = { tabListViewModel.dismissThreadInfoBottomSheet() },
+                onBoardBookmarkClick = { tabListViewModel.openDetailBoardBookmarkSheet() },
+                onThreadBookmarkClick = { tabListViewModel.openDetailThreadBookmarkSheet() },
+                navController = navController,
+                tabSessionStore = tabSessionStore,
+                currentScreenRoute = currentScreenRoute,
+            )
+            val detailBoardTab = listUiState.detailBoardTab
+            if (detailBoardTab != null) {
+                BookmarkSheetHost(
+                    sheetState = detailBoardBookmarkSheetState,
+                    holder = tabSessionStore.boardBookmarkSheetHolder(detailBoardTab.boardUrl),
+                    uiState = listUiState.detailBoardBookmarkSheetState,
+                )
+            }
+            val detailThreadTab = listUiState.detailThreadTab
+            if (detailThreadTab != null) {
+                BookmarkSheetHost(
+                    sheetState = detailThreadBookmarkSheetState,
+                    holder = tabSessionStore.threadBookmarkSheetHolder(detailThreadTab.threadKey),
+                    uiState = listUiState.detailThreadBookmarkSheetState,
+                )
+            }
 
             // --- URL dialog ---
             if (listUiState.showUrlDialog) {
@@ -547,6 +570,8 @@ private fun TabDetailBottomSheets(
     uiState: TabListUiState,
     onDismissBoardSheet: () -> Unit,
     onDismissThreadSheet: () -> Unit,
+    onBoardBookmarkClick: () -> Unit,
+    onThreadBookmarkClick: () -> Unit,
     navController: NavHostController,
     tabSessionStore: TabSessionStore,
     currentScreenRoute: AppRoute?,
@@ -559,6 +584,8 @@ private fun TabDetailBottomSheets(
             boardName = boardTab.boardName,
             serviceName = boardTab.serviceName,
             boardUrl = boardTab.boardUrl,
+            bookmarkStatus = uiState.detailBoardBookmarkStatus,
+            onBookmarkClick = onBoardBookmarkClick,
         )
     }
 
@@ -591,6 +618,8 @@ private fun TabDetailBottomSheets(
              tabSessionStore = tabSessionStore,
              currentScreenRoute = currentScreenRoute,
              showBoardAction = true,
+             bookmarkStatus = uiState.detailThreadBookmarkStatus,
+             onBookmarkClick = onThreadBookmarkClick,
          )
     }
 }
