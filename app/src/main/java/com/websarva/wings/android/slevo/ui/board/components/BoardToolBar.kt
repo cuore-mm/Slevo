@@ -69,8 +69,6 @@ fun BoardTabTitleCard(
 @Composable
 fun BoardToolBar(
     modifier: Modifier = Modifier,
-    destinationModifier: Modifier = Modifier,
-    actionsRowModifier: Modifier = Modifier,
     onSortClick: () -> Unit,
     onPostClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -116,8 +114,6 @@ fun BoardToolBar(
 
     TabToolBar(
         modifier = modifier,
-        destinationModifier = destinationModifier,
-        actionsRowModifier = actionsRowModifier,
         actions = actions,
         onPostClick = onPostClick,
         postIconContentDescriptionRes = R.string.create_thread,

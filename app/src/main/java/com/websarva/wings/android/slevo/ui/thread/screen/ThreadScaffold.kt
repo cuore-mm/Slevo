@@ -38,9 +38,6 @@ import com.websarva.wings.android.slevo.ui.common.PostDialog
 import com.websarva.wings.android.slevo.ui.common.PostDialogMode
 import com.websarva.wings.android.slevo.ui.common.PostingDialog
 import com.websarva.wings.android.slevo.ui.common.SearchBottomBar
-import com.websarva.wings.android.slevo.ui.common.transition.BbsControllerSharedBoundsKey
-import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerActionsSharedBounds
-import com.websarva.wings.android.slevo.ui.common.transition.bbsControllerSharedBounds
 import com.websarva.wings.android.slevo.ui.common.imagesave.ImageSaveUiEvent
 import com.websarva.wings.android.slevo.ui.common.interaction.CommonGestureActionHandlers
 import com.websarva.wings.android.slevo.ui.common.interaction.dispatchCommonGestureAction
@@ -154,14 +151,9 @@ fun ThreadScaffold(
         animateToPageFlow = tabSessionStore.threadPageAnimation,
         animateAdjacentSelection = true,
         bottomBarActionVisibilityEnabled = !isPopupVisible,
-        titleCard = { tab, uiState, actionProgress, isSharedTransitionCandidate, modifier, openTabListSheet ->
+        titleCard = { tab, uiState, actionProgress, modifier, openTabListSheet ->
             ThreadTabTitleCard(
-                modifier = modifier.bbsControllerSharedBounds(
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    key = BbsControllerSharedBoundsKey.Thread(tab.id.value),
-                    enabled = isSharedTransitionCandidate,
-                ),
+                modifier = modifier,
                 tab = tab,
                 uiState = uiState,
                 actionProgress = actionProgress,
@@ -218,18 +210,6 @@ fun ThreadScaffold(
                     }
                     ThreadToolBar(
                         modifier = modifier,
-                        destinationModifier = selectedBoard?.let { board ->
-                            Modifier.bbsControllerSharedBounds(
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                key = BbsControllerSharedBoundsKey.Board(board.boardUrl),
-                                enabled = true,
-                            )
-                        } ?: Modifier,
-                        actionsRowModifier = Modifier.bbsControllerActionsSharedBounds(
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        ),
                         uiState = uiState,
                         isTreeSort = uiState.sortType == ThreadSortType.TREE,
                         onSortClick = { routeViewModel.toggleSortType(tab.id.value) },

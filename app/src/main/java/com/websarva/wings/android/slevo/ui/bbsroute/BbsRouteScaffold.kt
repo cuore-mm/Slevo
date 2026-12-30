@@ -96,7 +96,6 @@ fun <TabInfo : Any, Key : Any, UiState : BaseUiState<UiState>> BbsRouteScaffold(
         tabInfo: TabInfo,
         uiState: UiState,
         actionProgress: Float,
-        isSharedTransitionCandidate: Boolean,
         modifier: Modifier,
         openTabListSheet: () -> Unit,
     ) -> Unit,
@@ -554,7 +553,7 @@ internal fun <TabInfo : Any, Key : Any, UiState : BaseUiState<UiState>> PagerTit
     getKey: (TabInfo) -> Key,
     getActionProgress: (TabInfo) -> Float,
     overscrollOffsetPx: () -> Float = { 0f },
-    titleCard: @Composable (TabInfo, UiState, Float, Boolean, Modifier, () -> Unit) -> Unit,
+    titleCard: @Composable (TabInfo, UiState, Float, Modifier, () -> Unit) -> Unit,
     openTabListSheet: () -> Unit,
 ) {
     // --- Visible page window ---
@@ -605,7 +604,7 @@ private fun <TabInfo : Any, UiState : BaseUiState<UiState>> PagerTitleCardPage(
     getUiState: (TabInfo) -> StateFlow<UiState>,
     getActionProgress: (TabInfo) -> Float,
     overscrollOffsetPx: () -> Float,
-    titleCard: @Composable (TabInfo, UiState, Float, Boolean, Modifier, () -> Unit) -> Unit,
+    titleCard: @Composable (TabInfo, UiState, Float, Modifier, () -> Unit) -> Unit,
     openTabListSheet: () -> Unit,
 ) {
     // --- Tab-specific state ---
@@ -613,11 +612,6 @@ private fun <TabInfo : Any, UiState : BaseUiState<UiState>> PagerTitleCardPage(
     val actionProgress = getActionProgress(tab)
 
     // --- Card rendering ---
-    val canUseSharedTransition = isSharedTransitionCandidate(
-        page = page,
-        settledPage = pagerState.settledPage,
-        isScrollInProgress = pagerState.isScrollInProgress,
-    )
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -642,24 +636,11 @@ private fun <TabInfo : Any, UiState : BaseUiState<UiState>> PagerTitleCardPage(
             tab,
             uiState,
             actionProgress,
-            canUseSharedTransition,
             Modifier.fillMaxSize(),
             openTabListSheet,
         )
     }
 }
-
-/**
- * Pager内のタイトルカードを画面種別切替のShared Transition対象にできるか判定する。
- *
- * settle済みページ以外と横ドラッグ中は、隣接タブがdestinationボタンへ誤照合されないよう
- * 対象外とする。
- */
-internal fun isSharedTransitionCandidate(
-    page: Int,
-    settledPage: Int,
-    isScrollInProgress: Boolean,
-): Boolean = page == settledPage && !isScrollInProgress
 
 /**
  * 本文Pagerのページ進行をタイトルviewportの移動距離へ変換する。
