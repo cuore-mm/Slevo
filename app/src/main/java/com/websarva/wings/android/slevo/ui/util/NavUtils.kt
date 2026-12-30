@@ -11,15 +11,13 @@ fun NavDestination?.isInRoute(vararg routeNames: String): Boolean =
         ?: false
 
 /**
- * 板画面（板ホームまたは板詳細）のルートかどうかを判定する。
+ * ルートナビゲーションの板タブ画面（BoardHome）かどうかを判定する。
  *
  * route 名の部分一致では BoardCategoryList 等にも誤一致するため、route クラスで判定する。
  */
 fun NavDestination?.isBoardScreenRoute(): Boolean =
     this?.hierarchy
-        ?.any { dest ->
-            dest.hasRoute(AppRoute.BoardHome::class) || dest.hasRoute(AppRoute.Board::class)
-        }
+        ?.any { dest -> dest.hasRoute(AppRoute.BoardHome::class) }
         ?: false
 
 /**

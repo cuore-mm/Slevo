@@ -17,7 +17,6 @@ import com.websarva.wings.android.slevo.ui.about.AboutScreen
 import com.websarva.wings.android.slevo.ui.about.AboutViewModel
 import com.websarva.wings.android.slevo.ui.about.OpenSourceLicenseScreen
 import com.websarva.wings.android.slevo.ui.board.screen.BoardHomeScreen
-import com.websarva.wings.android.slevo.ui.board.screen.BoardRouteChromeContainer
 import com.websarva.wings.android.slevo.ui.board.screen.BoardScaffold
 import com.websarva.wings.android.slevo.ui.bookmarklist.BookmarkListScaffold
 import com.websarva.wings.android.slevo.ui.history.HistoryListScaffold
@@ -123,51 +122,51 @@ fun AppNavGraph(
                         initialState.destination.route,
                         targetState.destination.route,
                     ) -> boardThreadEnterTransition()
-                    initialState.destination.isRootTabRoute() -> EnterTransition.None
                     else -> defaultEnterTransition()
                 }
             },
             exitTransition = {
-                when {
-                    isBoardToThreadTransition(
+                if (isBoardToThreadTransition(
                         initialState.destination.route,
                         targetState.destination.route,
-                    ) -> boardThreadExitTransition()
-                    targetState.destination.isRootTabRoute() -> ExitTransition.None
-                    else -> defaultExitTransition()
+                    )
+                ) {
+                    boardThreadExitTransition()
+                } else {
+                    defaultExitTransition()
                 }
             },
             popEnterTransition = {
-                when {
-                    isThreadToBoardTransition(
+                if (isThreadToBoardTransition(
                         initialState.destination.route,
                         targetState.destination.route,
-                    ) -> boardThreadPopEnterTransition()
-                    initialState.destination.isRootTabRoute() -> EnterTransition.None
-                    else -> defaultPopEnterTransition()
+                    )
+                ) {
+                    boardThreadPopEnterTransition()
+                } else {
+                    defaultPopEnterTransition()
                 }
             },
             popExitTransition = {
-                when {
-                    isBoardToThreadTransition(
+                if (isBoardToThreadTransition(
                         initialState.destination.route,
                         targetState.destination.route,
-                    ) -> boardThreadPopExitTransition()
-                    targetState.destination.isRootTabRoute() -> ExitTransition.None
-                    else -> defaultPopExitTransition()
+                    )
+                ) {
+                    boardThreadPopExitTransition()
+                } else {
+                    defaultPopExitTransition()
                 }
             }
         ) { backStackEntry ->
             val boardRoute: AppRoute.Board = backStackEntry.toRoute()
-            BoardRouteChromeContainer(appChromePadding = appChromePadding) {
-                BoardScaffold(
-                    boardRoute = boardRoute,
-                    navController = navController,
-                    tabSessionStore = tabSessionStore,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = this@composable,
-                )
-            }
+            BoardScaffold(
+                boardRoute = boardRoute,
+                navController = navController,
+                tabSessionStore = tabSessionStore,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = this@composable,
+            )
         }
         //板ホーム画面
         composable<AppRoute.BoardHome>(

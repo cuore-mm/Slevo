@@ -54,7 +54,7 @@ fun NavigationBottomBar(
             route = AppRoute.BoardHome,
             name = stringResource(R.string.board),
             icon = Icons.Outlined.Forum,
-            selectedRouteClasses = listOf(AppRoute.BoardHome::class, AppRoute.Board::class),
+            selectedRouteClasses = listOf(AppRoute.BoardHome::class),
         ),
         TopLevelRoute(
             route = AppRoute.ServiceList,
