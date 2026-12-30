@@ -10,7 +10,6 @@ import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListViewModel
 import com.websarva.wings.android.slevo.ui.bookmarklist.BookmarkViewModel
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
-import com.websarva.wings.android.slevo.ui.util.isBoardScreenRoute
 import com.websarva.wings.android.slevo.ui.util.isInRoute
 
 /**
@@ -37,7 +36,7 @@ fun RenderBottomBar(
         }
     }
     when {
-        currentDestination.isBoardScreenRoute() -> {
+        currentDestination.isInRoute(AppRoute.RouteName.BOARD_HOME) -> {
             NavigationBottomBar(
                 modifier = modifier,
                 currentDestination = currentDestination,
