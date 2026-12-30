@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tab
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -22,6 +23,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
+import kotlin.reflect.KClass
 
 /**
  * 主要ルートへの NavigationBar を表示する。
@@ -40,20 +42,26 @@ fun NavigationBottomBar(
             route = AppRoute.Tabs,
             name = stringResource(R.string.tabs),
             icon = Icons.Default.Tab,
-            parentRoute = AppRoute.Tabs
+            selectedRouteClasses = listOf(AppRoute.Tabs::class),
         ),
         TopLevelRoute(
             route = AppRoute.BookmarkList,
             name = stringResource(R.string.bookmark),
             icon = Icons.Default.Star,
-            parentRoute = AppRoute.BookmarkList
+            selectedRouteClasses = listOf(AppRoute.BookmarkList::class),
+        ),
+        TopLevelRoute(
+            route = AppRoute.BoardHome,
+            name = stringResource(R.string.board),
+            icon = Icons.Outlined.Forum,
+            selectedRouteClasses = listOf(AppRoute.BoardHome::class, AppRoute.Board::class),
         ),
         TopLevelRoute(
             route = AppRoute.ServiceList,
             name = stringResource(R.string.boardList),
             icon = Icons.AutoMirrored.Filled.List,
-            parentRoute = AppRoute.BbsServiceGroup
-        )
+            selectedRouteClasses = listOf(AppRoute.BbsServiceGroup::class),
+        ),
     )
     NavigationBar(modifier = modifier) {
         topLevelRoutes.forEach { item ->
@@ -72,8 +80,10 @@ fun NavigationBottomBar(
                 },
                 label = null, // labelはnullにしてicon内で表示
                 alwaysShowLabel = true,
-                selected = currentDestination?.hierarchy?.any {
-                    it.hasRoute(item.parentRoute::class)
+                selected = currentDestination?.hierarchy?.any { destination ->
+                    item.selectedRouteClasses.any { routeClass ->
+                        destination.hasRoute(routeClass)
+                    }
                 } ?: false,
                 onClick = { onClick(item.route) }
             )
@@ -99,11 +109,14 @@ fun NavigationBottomBar(
     }
 }
 
+/**
+ * ルートナビゲーションバーに表示する画面項目の遷移先と選択判定条件を保持する。
+ */
 private data class TopLevelRoute(
     val route: AppRoute,
     val name: String,
     val icon: ImageVector,
-    val parentRoute: AppRoute
+    val selectedRouteClasses: List<KClass<*>>,
 )
 
 @Preview(showBackground = true)

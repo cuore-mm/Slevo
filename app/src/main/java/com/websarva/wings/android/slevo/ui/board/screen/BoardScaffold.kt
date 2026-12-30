@@ -17,10 +17,13 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
@@ -673,6 +676,27 @@ fun BoardScaffold(
     } else {
         // Empty は onEmptyTabs の navigation に委譲し、tab content は構成しない。
         Box(modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * ルート下部バーの占有領域を避けつつ板画面を配置する。
+ *
+ * 板画面のボトムバーが navigation bar インセットを二重に受けないよう、
+ * ルート下部バー分の領域を消費してから内容を描画する。
+ */
+@Composable
+internal fun BoardRouteChromeContainer(
+    appChromePadding: PaddingValues,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(appChromePadding)
+            .consumeWindowInsets(appChromePadding),
+    ) {
+        content()
     }
 }
 

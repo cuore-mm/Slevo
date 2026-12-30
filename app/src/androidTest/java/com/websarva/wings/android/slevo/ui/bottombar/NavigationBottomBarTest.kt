@@ -27,7 +27,7 @@ class NavigationBottomBarTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** 3つの遷移項目とMore項目が表示され、各クリック callback が一度ずつ呼ばれる。 */
+    /** 4つの遷移項目とMore項目が表示され、各クリック callback が一度ずつ呼ばれる。 */
     @Test
     fun allItems_areDisplayedAndClickable() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -51,6 +51,7 @@ class NavigationBottomBarTest {
         listOf(
             R.string.tabs,
             R.string.bookmark,
+            R.string.board,
             R.string.boardList,
             R.string.more,
         ).forEach { labelResId ->
@@ -60,11 +61,17 @@ class NavigationBottomBarTest {
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.tabs)).performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.bookmark)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.board)).performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.boardList)).performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.more)).performClick()
 
         assertEquals(
-            listOf(AppRoute.Tabs, AppRoute.BookmarkList, AppRoute.ServiceList),
+            listOf(
+                AppRoute.Tabs,
+                AppRoute.BookmarkList,
+                AppRoute.BoardHome,
+                AppRoute.ServiceList,
+            ),
             clickedRoutes,
         )
         assertEquals(1, moreClickCount)

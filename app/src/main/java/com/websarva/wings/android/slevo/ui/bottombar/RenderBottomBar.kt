@@ -10,6 +10,7 @@ import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.ui.bbslist.service.ServiceListViewModel
 import com.websarva.wings.android.slevo.ui.bookmarklist.BookmarkViewModel
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
+import com.websarva.wings.android.slevo.ui.util.isBoardScreenRoute
 import com.websarva.wings.android.slevo.ui.util.isInRoute
 
 /**
@@ -26,7 +27,25 @@ fun RenderBottomBar(
     onMoreClick: () -> Unit
 ) {
     val currentDestination = navBackStackEntry?.destination
+    val navigateToRootRoute: (AppRoute) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.startDestinationId) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     when {
+        currentDestination.isBoardScreenRoute() -> {
+            NavigationBottomBar(
+                modifier = modifier,
+                currentDestination = currentDestination,
+                onClick = navigateToRootRoute,
+                onMoreClick = onMoreClick,
+            )
+        }
+
         currentDestination.isInRoute(
             AppRoute.RouteName.BOOKMARK_LIST
         ) -> {
@@ -37,15 +56,7 @@ fun RenderBottomBar(
                 NavigationBottomBar(
                     modifier = modifier,
                     currentDestination = currentDestination,
-                    onClick = { route ->
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onClick = navigateToRootRoute,
                     onMoreClick = onMoreClick
                 )
             } else {
@@ -68,15 +79,7 @@ fun RenderBottomBar(
                 NavigationBottomBar(
                     modifier = modifier,
                     currentDestination = currentDestination,
-                    onClick = { route ->
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onClick = navigateToRootRoute,
                     onMoreClick = onMoreClick
                 )
             } else {

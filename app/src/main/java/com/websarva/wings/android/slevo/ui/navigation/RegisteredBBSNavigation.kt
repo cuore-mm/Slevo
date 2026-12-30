@@ -36,6 +36,7 @@ import com.websarva.wings.android.slevo.ui.common.SelectedTopBarScreen
 import com.websarva.wings.android.slevo.ui.common.mergeScaffoldPaddingValues
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.util.isInRoute
+import com.websarva.wings.android.slevo.ui.util.isRootTabRoute
 import kotlinx.coroutines.launch
 
 /** 登録済みサービス、カテゴリ、板一覧のナビゲーション先を構成する。 */
@@ -49,44 +50,28 @@ fun NavGraphBuilder.addRegisteredBBSNavigation(
     navigation<AppRoute.BbsServiceGroup>(
         startDestination = AppRoute.ServiceList,
         enterTransition = {
-            if (initialState.destination.isInRoute(
-                    AppRoute.RouteName.TABS,
-                    AppRoute.RouteName.BOOKMARK_LIST
-                )
-            ) {
+            if (initialState.destination.isRootTabRoute()) {
                 EnterTransition.None
             } else {
                 defaultEnterTransition()
             }
         },
         exitTransition = {
-            if (targetState.destination.isInRoute(
-                    AppRoute.RouteName.TABS,
-                    AppRoute.RouteName.BOOKMARK_LIST
-                )
-            ) {
+            if (targetState.destination.isRootTabRoute()) {
                 ExitTransition.None
             } else {
                 defaultExitTransition()
             }
         },
         popEnterTransition = {
-            if (initialState.destination.isInRoute(
-                    AppRoute.RouteName.TABS,
-                    AppRoute.RouteName.BOOKMARK_LIST
-                )
-            ) {
+            if (initialState.destination.isRootTabRoute()) {
                 EnterTransition.None
             } else {
                 defaultPopEnterTransition()
             }
         },
         popExitTransition = {
-            if (targetState.destination.isInRoute(
-                    AppRoute.RouteName.TABS,
-                    AppRoute.RouteName.BOOKMARK_LIST
-                )
-            ) {
+            if (targetState.destination.isRootTabRoute()) {
                 ExitTransition.None
             } else {
                 defaultPopExitTransition()

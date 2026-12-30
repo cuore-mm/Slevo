@@ -16,6 +16,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.websarva.wings.android.slevo.ui.about.AboutScreen
 import com.websarva.wings.android.slevo.ui.about.AboutViewModel
 import com.websarva.wings.android.slevo.ui.about.OpenSourceLicenseScreen
+import com.websarva.wings.android.slevo.ui.board.screen.BoardHomeScreen
+import com.websarva.wings.android.slevo.ui.board.screen.BoardRouteChromeContainer
 import com.websarva.wings.android.slevo.ui.board.screen.BoardScaffold
 import com.websarva.wings.android.slevo.ui.bookmarklist.BookmarkListScaffold
 import com.websarva.wings.android.slevo.ui.history.HistoryListScaffold
@@ -24,6 +26,7 @@ import com.websarva.wings.android.slevo.ui.tabs.TabsScaffold
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.thread.screen.ThreadScaffold
 import com.websarva.wings.android.slevo.ui.util.isInRoute
+import com.websarva.wings.android.slevo.ui.util.isRootTabRoute
 import com.websarva.wings.android.slevo.ui.viewer.ImageViewerScreen
 import kotlinx.serialization.Serializable
 import java.net.URLDecoder
@@ -51,44 +54,28 @@ fun AppNavGraph(
         //お気に入り一覧
         composable<AppRoute.BookmarkList>(
             enterTransition = {
-                if (initialState.destination.isInRoute(
-                        AppRoute.RouteName.TABS,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (initialState.destination.isRootTabRoute()) {
                     EnterTransition.None
                 } else {
                     defaultEnterTransition()
                 }
             },
             exitTransition = {
-                if (targetState.destination.isInRoute(
-                        AppRoute.RouteName.TABS,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (targetState.destination.isRootTabRoute()) {
                     ExitTransition.None
                 } else {
                     defaultExitTransition()
                 }
             },
             popEnterTransition = {
-                if (initialState.destination.isInRoute(
-                        AppRoute.RouteName.TABS,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (initialState.destination.isRootTabRoute()) {
                     EnterTransition.None
                 } else {
                     defaultPopEnterTransition()
                 }
             },
             popExitTransition = {
-                if (targetState.destination.isInRoute(
-                        AppRoute.RouteName.TABS,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (targetState.destination.isRootTabRoute()) {
                     ExitTransition.None
                 } else {
                     defaultPopExitTransition()
@@ -136,46 +123,85 @@ fun AppNavGraph(
                         initialState.destination.route,
                         targetState.destination.route,
                     ) -> boardThreadEnterTransition()
+                    initialState.destination.isRootTabRoute() -> EnterTransition.None
                     else -> defaultEnterTransition()
                 }
             },
             exitTransition = {
-                if (isBoardToThreadTransition(
+                when {
+                    isBoardToThreadTransition(
                         initialState.destination.route,
                         targetState.destination.route,
-                    )
-                ) {
-                    boardThreadExitTransition()
+                    ) -> boardThreadExitTransition()
+                    targetState.destination.isRootTabRoute() -> ExitTransition.None
+                    else -> defaultExitTransition()
+                }
+            },
+            popEnterTransition = {
+                when {
+                    isThreadToBoardTransition(
+                        initialState.destination.route,
+                        targetState.destination.route,
+                    ) -> boardThreadPopEnterTransition()
+                    initialState.destination.isRootTabRoute() -> EnterTransition.None
+                    else -> defaultPopEnterTransition()
+                }
+            },
+            popExitTransition = {
+                when {
+                    isBoardToThreadTransition(
+                        initialState.destination.route,
+                        targetState.destination.route,
+                    ) -> boardThreadPopExitTransition()
+                    targetState.destination.isRootTabRoute() -> ExitTransition.None
+                    else -> defaultPopExitTransition()
+                }
+            }
+        ) { backStackEntry ->
+            val boardRoute: AppRoute.Board = backStackEntry.toRoute()
+            BoardRouteChromeContainer(appChromePadding = appChromePadding) {
+                BoardScaffold(
+                    boardRoute = boardRoute,
+                    navController = navController,
+                    tabSessionStore = tabSessionStore,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = this@composable,
+                )
+            }
+        }
+        //板ホーム画面
+        composable<AppRoute.BoardHome>(
+            enterTransition = {
+                if (initialState.destination.isRootTabRoute()) {
+                    EnterTransition.None
+                } else {
+                    defaultEnterTransition()
+                }
+            },
+            exitTransition = {
+                if (targetState.destination.isRootTabRoute()) {
+                    ExitTransition.None
                 } else {
                     defaultExitTransition()
                 }
             },
             popEnterTransition = {
-                if (isThreadToBoardTransition(
-                        initialState.destination.route,
-                        targetState.destination.route,
-                    )
-                ) {
-                    boardThreadPopEnterTransition()
+                if (initialState.destination.isRootTabRoute()) {
+                    EnterTransition.None
                 } else {
                     defaultPopEnterTransition()
                 }
             },
             popExitTransition = {
-                if (isBoardToThreadTransition(
-                        initialState.destination.route,
-                        targetState.destination.route,
-                    )
-                ) {
-                    boardThreadPopExitTransition()
+                if (targetState.destination.isRootTabRoute()) {
+                    ExitTransition.None
                 } else {
                     defaultPopExitTransition()
                 }
             }
-        ) { backStackEntry ->
-            val boardRoute: AppRoute.Board = backStackEntry.toRoute()
-            BoardScaffold(
-                boardRoute = boardRoute,
+        ) {
+            BoardHomeScreen(
+                appChromePadding = appChromePadding,
                 navController = navController,
                 tabSessionStore = tabSessionStore,
                 sharedTransitionScope = sharedTransitionScope,
@@ -242,44 +268,28 @@ fun AppNavGraph(
         //タブ画面
         composable<AppRoute.Tabs>(
             enterTransition = {
-                if (initialState.destination.isInRoute(
-                        AppRoute.RouteName.BOOKMARK_LIST,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (initialState.destination.isRootTabRoute()) {
                     EnterTransition.None
                 } else {
                     defaultEnterTransition()
                 }
             },
             exitTransition = {
-                if (targetState.destination.isInRoute(
-                        AppRoute.RouteName.BOOKMARK_LIST,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (targetState.destination.isRootTabRoute()) {
                     ExitTransition.None
                 } else {
                     defaultExitTransition()
                 }
             },
             popEnterTransition = {
-                if (initialState.destination.isInRoute(
-                        AppRoute.RouteName.BOOKMARK_LIST,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (initialState.destination.isRootTabRoute()) {
                     EnterTransition.None
                 } else {
                     defaultPopEnterTransition()
                 }
             },
             popExitTransition = {
-                if (targetState.destination.isInRoute(
-                        AppRoute.RouteName.BOOKMARK_LIST,
-                        AppRoute.RouteName.BBS_SERVICE_GROUP
-                    )
-                ) {
+                if (targetState.destination.isRootTabRoute()) {
                     ExitTransition.None
                 } else {
                     defaultPopExitTransition()
@@ -418,6 +428,9 @@ sealed class AppRoute {
     @Serializable
     data object Tabs : AppRoute()
 
+    @Serializable
+    data object BoardHome : AppRoute()
+
 
     /**
      * 画像ビューアの遷移情報を保持する。
@@ -454,6 +467,7 @@ sealed class AppRoute {
         const val SETTINGS_GESTURE = "SettingsGesture"
         const val SETTINGS_BACKUP = "SettingsBackup"
         const val TABS = "Tabs"
+        const val BOARD_HOME = "BoardHome"
         const val HISTORY_LIST = "HistoryList"
         const val ABOUT = "About"
         const val OPEN_SOURCE_LICENSE = "OpenSourceLicense"

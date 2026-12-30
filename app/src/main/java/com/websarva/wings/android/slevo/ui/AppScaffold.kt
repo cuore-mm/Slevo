@@ -33,7 +33,7 @@ import com.websarva.wings.android.slevo.ui.navigation.AppNavGraph
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.settings.SettingsViewModel
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
-import com.websarva.wings.android.slevo.ui.util.isInRoute
+import com.websarva.wings.android.slevo.ui.util.isRootTabRoute
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,11 +55,7 @@ fun AppScaffold(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val deepLinkUrl by deepLinkUrlFlow.collectAsState()
-    val hasRootBottomBar = navBackStackEntry?.destination.isInRoute(
-        AppRoute.RouteName.BOOKMARK_LIST,
-        AppRoute.RouteName.BBS_SERVICE_GROUP,
-        AppRoute.RouteName.TABS,
-    )
+    val hasRootBottomBar = navBackStackEntry?.destination.isRootTabRoute()
 
     /* ① 共有する TopAppBarState を用意 */
     val topBarState = rememberTopAppBarState()
