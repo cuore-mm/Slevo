@@ -14,6 +14,7 @@ output-metadata.json
 
 # Gradle local cache & config
 .gradle/
+.kotlin/
 local.properties
 
 # IDE
