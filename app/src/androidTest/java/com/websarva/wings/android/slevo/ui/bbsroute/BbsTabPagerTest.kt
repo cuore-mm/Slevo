@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.data.model.BoardInfo
+import com.websarva.wings.android.slevo.ui.board.screen.BoardPagerTitleCards
 import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,7 @@ import org.junit.Assert.assertEquals
  * 共有 selection decision と Pager 同期の受入シナリオを検証する。
  * 実際の route content と同じ decision helper を使用し、state update の境界を Compose rule で制御する。
  */
-class BbsRouteScaffoldTest {
+class BbsTabPagerTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -298,14 +299,13 @@ class BbsRouteScaffoldTest {
                     pagerState.scrollToPage(2)
                 }
             }
-            PagerTitleCards(
+            BoardPagerTitleCards(
                 modifier = Modifier
                     .size(300.dp)
                     .testTag("title-viewport"),
                 pagerState = pagerState,
                 tabs = tabs,
                 getUiState = { uiStates.getValue(it) },
-                getKey = { it.boardUrl },
                 getActionProgress = { 1f },
                 titleCard = { tab, uiState, _, modifier, _ ->
                     SideEffect {

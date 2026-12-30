@@ -68,7 +68,7 @@ Deep Link 対応外URL（拒否）:
 
 エントリポイント:
 - `TabScreenContent` URL入力ダイアログ（`app/src/main/java/com/websarva/wings/android/slevo/ui/tabs/TabScreenContent.kt`）
-- `BbsRouteScaffold` URL入力ダイアログ（`app/src/main/java/com/websarva/wings/android/slevo/ui/bbsroute/BbsRouteScaffold.kt`）
+- `BbsUrlOpenDialogHost` URL入力ダイアログ（`app/src/main/java/com/websarva/wings/android/slevo/ui/bbsroute/BbsUrlOpenDialogHost.kt`）
 
 フロー（`UrlOpenDialog.onOpen` 内）:
 1. `resolveUrl(url)` を実行
