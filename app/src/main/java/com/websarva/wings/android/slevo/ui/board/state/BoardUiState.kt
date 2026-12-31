@@ -16,6 +16,7 @@ import com.websarva.wings.android.slevo.ui.common.postdialog.PostDialogState
  */
 data class BoardUiState(
     val threads: List<ThreadInfo>? = null,
+    val searchResultThreads: List<ThreadInfo> = emptyList(),
     override val boardInfo: BoardInfo = BoardInfo(0, "", ""),
     override val bookmarkStatusState: BookmarkStatusState = BookmarkStatusState(),
     override val bookmarkSheetState: BookmarkSheetUiState = BookmarkSheetUiState(),

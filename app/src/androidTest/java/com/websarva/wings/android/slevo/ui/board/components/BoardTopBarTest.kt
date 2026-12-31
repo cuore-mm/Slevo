@@ -1,5 +1,8 @@
 package com.websarva.wings.android.slevo.ui.board.components
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,101 +17,108 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * [BoardTopBar]・[BoardSearchAppBar]・[BoardFloatingToolbar] の表示切替とコールバックを検証する。
+ * [BoardTopBar]・[BoardSearchResultContainer]・[BoardFloatingToolbar] の表示切替とコールバックを検証する。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 class BoardTopBarTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun boardTopBar_displaysTitleWhenNormalAndHidesTitleWhenScrolled() {
+    fun boardTopBar_switchesPlaceholderAndHidesTitleWhenScrolled() {
         var isScrolled by mutableStateOf(false)
-        var sortClicks = 0
+        var searchClicks = 0
         var infoClicks = 0
 
         composeRule.setContent {
             SlevoTheme {
+                val searchBarState = rememberContainedSearchBarState()
                 BoardTopBar(
                     title = "スマートフォンアプリ",
+                    searchBarState = searchBarState,
                     isScrolled = isScrolled,
                     onMenuClick = {},
-                    onSortClick = { sortClicks++ },
+                    onSearchBarClick = { searchClicks++ },
                     onInfoClick = { infoClicks++ },
                 )
             }
         }
 
         composeRule.onNodeWithText("スマートフォンアプリ").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("並び替え").performClick()
+        composeRule.onNodeWithText("検索").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("詳細を表示").performClick()
-        assertEquals(1, sortClicks)
+        assertEquals(1, searchClicks)
         assertEquals(1, infoClicks)
 
         composeRule.runOnIdle { isScrolled = true }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("スマートフォンアプリ").assertDoesNotExist()
+        composeRule.onNodeWithText("スマートフォンアプリを検索").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("メニュー").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("並び替え").performClick()
         composeRule.onNodeWithContentDescription("詳細を表示").performClick()
-        assertEquals(2, sortClicks)
+        assertEquals(2, searchClicks)
         assertEquals(2, infoClicks)
     }
 
     @Test
-    fun boardSearchAppBar_switchesTrailingActionBetweenVoiceAndClear() {
+    fun boardSearchResultContainer_hidesContentWhenBlankAndShowsEmptyOrResultsWhenTyped() {
         var query by mutableStateOf("")
-        var voiceClicks = 0
-        var closeClicks = 0
+        var hasMatches by mutableStateOf(false)
 
         composeRule.setContent {
             SlevoTheme {
-                BoardSearchAppBar(
+                BoardSearchResultContainer(
                     query = query,
-                    onQueryChange = { query = it },
-                    onCloseSearch = { closeClicks++ },
-                    onVoiceSearchClick = { voiceClicks++ },
-                    autoFocus = false,
+                    hasMatches = hasMatches,
+                    resultsContent = { Text("一致スレッド") },
                 )
             }
         }
 
-        composeRule.onNodeWithContentDescription("音声入力").performClick()
-        assertEquals(1, voiceClicks)
+        composeRule.onNodeWithText("一致スレッド").assertDoesNotExist()
+        composeRule.onNodeWithText("一致するスレッドがありません").assertDoesNotExist()
 
-        composeRule.runOnIdle { query = "Compose" }
+        composeRule.runOnIdle {
+            query = "存在しない"
+            hasMatches = false
+        }
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("一致するスレッドがありません").assertIsDisplayed()
+        composeRule.onNodeWithText("一致スレッド").assertDoesNotExist()
 
-        composeRule.onNodeWithContentDescription("検索をクリア").performClick()
-        assertEquals("", query)
-
-        composeRule.onNodeWithContentDescription("戻る").performClick()
-        assertEquals(1, closeClicks)
+        composeRule.runOnIdle {
+            query = "Compose"
+            hasMatches = true
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("一致スレッド").assertIsDisplayed()
+        composeRule.onNodeWithText("一致するスレッドがありません").assertDoesNotExist()
     }
 
     @Test
-    fun boardFloatingToolbar_invokesRefreshSearchAndPostCallbacks() {
+    fun boardFloatingToolbar_invokesRefreshSortAndPostCallbacks() {
         var refreshClicks = 0
-        var searchClicks = 0
+        var sortClicks = 0
         var postClicks = 0
 
         composeRule.setContent {
             SlevoTheme {
                 BoardFloatingToolbar(
                     onRefreshClick = { refreshClicks++ },
-                    onSearchClick = { searchClicks++ },
+                    onSortClick = { sortClicks++ },
                     onPostClick = { postClicks++ },
                 )
             }
         }
 
         composeRule.onNodeWithContentDescription("更新").performClick()
-        composeRule.onNodeWithContentDescription("検索").performClick()
+        composeRule.onNodeWithContentDescription("並び替え").performClick()
         composeRule.onNodeWithContentDescription("スレッド作成").performClick()
 
         assertEquals(1, refreshClicks)
-        assertEquals(1, searchClicks)
+        assertEquals(1, sortClicks)
         assertEquals(1, postClicks)
     }
 }

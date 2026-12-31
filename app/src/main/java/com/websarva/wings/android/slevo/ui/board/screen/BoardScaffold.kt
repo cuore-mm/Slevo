@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -33,6 +34,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,8 +47,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.R
+import com.websarva.wings.android.slevo.data.model.BoardInfo
+import com.websarva.wings.android.slevo.data.model.ThreadInfo
 import com.websarva.wings.android.slevo.ui.bbsroute.BbsUrlOpenDialogHost
 import com.websarva.wings.android.slevo.ui.bbsroute.ObserveScrollPositionPersistence
 import com.websarva.wings.android.slevo.ui.bbsroute.PagerFallbackKey
@@ -79,8 +86,10 @@ import com.websarva.wings.android.slevo.ui.bbsroute.TabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.TabSelectionResolution
 import com.websarva.wings.android.slevo.ui.bbsroute.deriveTabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.rememberCachedTabPresentationState
+import com.websarva.wings.android.slevo.ui.board.components.BOARD_TOP_BAR_EXPANDED_HEIGHT
 import com.websarva.wings.android.slevo.ui.board.components.BoardFloatingToolbar
-import com.websarva.wings.android.slevo.ui.board.components.BoardSearchAppBar
+import com.websarva.wings.android.slevo.ui.board.components.BoardSearchOverlay
+import com.websarva.wings.android.slevo.ui.board.components.BoardSearchResultContainer
 import com.websarva.wings.android.slevo.ui.board.components.BoardTopBar
 import com.websarva.wings.android.slevo.ui.board.components.rememberBoardChromeScrollController
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
@@ -105,6 +114,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -244,8 +254,39 @@ fun BoardScaffold(
         }
 
         // --- Chrome scroll visibility ---
+        val searchBarState = rememberContainedSearchBarState()
+        val currentIsSearchActive by rememberUpdatedState(settledUiState.isSearchActive)
+        var hasExpandedSearchBar by remember(settledTabKey) { mutableStateOf(false) }
+
+        LaunchedEffect(settledTab.boardUrl, settledUiState.isSearchActive) {
+            if (settledUiState.isSearchActive) {
+                searchBarState.animateToExpanded()
+            } else if (searchBarState.currentValue != SearchBarValue.Collapsed) {
+                searchBarState.animateToCollapsed()
+            }
+        }
+        LaunchedEffect(searchBarState, settledTab.boardUrl) {
+            snapshotFlow { searchBarState.currentValue to searchBarState.targetValue }
+                .distinctUntilChanged()
+                .collect { (current, target) ->
+                    if (current == SearchBarValue.Expanded || target == SearchBarValue.Expanded) {
+                        hasExpandedSearchBar = true
+                    } else if (
+                        hasExpandedSearchBar &&
+                        current == SearchBarValue.Collapsed &&
+                        target == SearchBarValue.Collapsed
+                    ) {
+                        hasExpandedSearchBar = false
+                        // 戻るジェスチャー等で検索ビューが閉じ切ったときに検索状態を終了する。
+                        if (currentIsSearchActive) {
+                            routeViewModel.setSearchMode(settledTab.boardUrl, false)
+                        }
+                    }
+                }
+        }
+
         val chromeScrollController = rememberBoardChromeScrollController(
-            enabled = !settledUiState.isSearchActive,
+            enabled = !settledUiState.isSearchActive && searchBarState.currentValue == SearchBarValue.Collapsed,
             isAtTop = { isSettledListAtTop },
         )
         LaunchedEffect(settledTabKey) {
@@ -257,8 +298,9 @@ fun BoardScaffold(
                 chromeScrollController.state.reset()
             }
         }
-        val isChromeCollapsed = !settledUiState.isSearchActive &&
-            chromeScrollController.state.isCollapsed
+        val isChromeCollapsed = chromeScrollController.state.isCollapsed
+        val isTopBarCollapsed = chromeScrollController.state.isTopBarCollapsed
+        val isSearchOverlayOpen = searchBarState.currentValue == SearchBarValue.Expanded
         LaunchedEffect(isChromeCollapsed) {
             onNavigationBottomBarHiddenChange(isChromeCollapsed)
         }
@@ -293,6 +335,8 @@ fun BoardScaffold(
         val flingBehavior = PagerDefaults.flingBehavior(state = pagerState)
 
         // --- Insets and toolbar positioning ---
+        val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val listTopPadding = statusBarTopPadding + BOARD_TOP_BAR_EXPANDED_HEIGHT
         val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val effectiveNavigationBottomBarPadding = maxOf(navigationBottomBarPadding, navBarBottomPadding)
         val toolbarBaseBottomPadding by animateDpAsState(
@@ -306,6 +350,24 @@ fun BoardScaffold(
         )
         val swipeZoneBottomInsetPx = with(density) { toolbarBaseBottomPadding.toPx() }
         val swipeZoneHeightPx = with(density) { BOARD_BOTTOM_SWIPE_ZONE_HEIGHT.toPx() }
+
+        // --- Thread navigation helper ---
+        val openThread: (BoardInfo, ThreadInfo) -> Unit = { boardInfo, threadInfo ->
+            coroutineScope.launch {
+                val route = tabSessionStore.normalizeThreadRouteForNavigation(
+                    AppRoute.Thread(
+                        threadKey = threadInfo.key,
+                        boardUrl = boardInfo.url,
+                        boardName = boardInfo.name,
+                        boardId = boardInfo.boardId,
+                        threadTitle = threadInfo.title,
+                        resCount = threadInfo.resCount,
+                    ),
+                )
+                val index = tabSessionStore.registerAndSelectThreadRoute(route)
+                if (index >= 0) navController.navigateToThreadScreen(route)
+            }
+        }
 
         // --- Voice search ---
         val launchVoiceSearch = rememberVoiceSearchLauncher { recognized ->
@@ -339,41 +401,21 @@ fun BoardScaffold(
             Scaffold(
                 contentWindowInsets = WindowInsets(0),
                 topBar = {
-                    if (settledUiState.isSearchActive) {
-                        BoardSearchAppBar(
-                            query = settledUiState.searchQuery,
-                            onQueryChange = { newQuery ->
-                                if (newQuery != settledUiState.searchQuery) {
-                                    routeViewModel.updateSearchInput(
-                                        settledTab.boardUrl,
-                                        TextFieldValue(
-                                            text = newQuery,
-                                            selection = TextRange(newQuery.length),
-                                        ),
-                                    )
-                                }
-                            },
-                            onCloseSearch = {
-                                routeViewModel.setSearchMode(settledTab.boardUrl, false)
-                            },
-                            onVoiceSearchClick = launchVoiceSearch,
-                        )
-                    } else {
-                        BoardTopBar(
-                            title = settledUiState.boardInfo.name,
-                            isScrolled = isChromeCollapsed,
-                            isLoading = settledUiState.isLoading,
-                            loadProgress = settledUiState.loadProgress,
-                            // 左上メニューボタンは後続タスクで実装予定。
-                            onMenuClick = {},
-                            onSortClick = {
-                                routeViewModel.openSortBottomSheet(settledTab.boardUrl)
-                            },
-                            onInfoClick = {
-                                routeViewModel.openBoardInfoSheet(settledTab.boardUrl)
-                            },
-                        )
-                    }
+                    BoardTopBar(
+                        title = settledUiState.boardInfo.name,
+                        searchBarState = searchBarState,
+                        isScrolled = isTopBarCollapsed,
+                        isLoading = settledUiState.isLoading,
+                        loadProgress = settledUiState.loadProgress,
+                        // 左上メニューボタンは後続タスクで実装予定。
+                        onMenuClick = {},
+                        onSearchBarClick = {
+                            routeViewModel.setSearchMode(settledTab.boardUrl, true)
+                        },
+                        onInfoClick = {
+                            routeViewModel.openBoardInfoSheet(settledTab.boardUrl)
+                        },
+                    )
                 },
                 floatingActionButton = {
                     // Scaffold の FAB スロットが標準 16.dp 余白を付与するため、追加分だけナビバー高を補正する。
@@ -389,8 +431,8 @@ fun BoardScaffold(
                     ) {
                         BoardFloatingToolbar(
                             onRefreshClick = { routeViewModel.refreshBoard(settledTab.boardUrl) },
-                            onSearchClick = {
-                                routeViewModel.setSearchMode(settledTab.boardUrl, true)
+                            onSortClick = {
+                                routeViewModel.openSortBottomSheet(settledTab.boardUrl)
                             },
                             onPostClick = {
                                 routeViewModel.postDialogActionsFor(settledTab.boardUrl)
@@ -401,6 +443,11 @@ fun BoardScaffold(
                 },
                 floatingActionButtonPosition = FabPosition.End,
             ) { innerPadding ->
+                // 2段展開時高さを下限に保つことで、1段合体時のリスト先頭ジャンプを防ぐ。
+                val effectiveListTopPadding = maxOf(
+                    innerPadding.calculateTopPadding(),
+                    listTopPadding,
+                )
                 // --- Board pager ---
                 HorizontalPager(
                     modifier = Modifier
@@ -474,26 +521,11 @@ fun BoardScaffold(
                         BoardScreen(
                             modifier = contentModifier,
                             contentPadding = PaddingValues(
-                                top = innerPadding.calculateTopPadding(),
+                                top = effectiveListTopPadding,
                                 bottom = listBottomPadding,
                             ),
                             threads = uiState.threads ?: emptyList(),
-                            onClick = { threadInfo ->
-                                coroutineScope.launch {
-                                    val route = tabSessionStore.normalizeThreadRouteForNavigation(
-                                        AppRoute.Thread(
-                                            threadKey = threadInfo.key,
-                                            boardUrl = uiState.boardInfo.url,
-                                            boardName = uiState.boardInfo.name,
-                                            boardId = uiState.boardInfo.boardId,
-                                            threadTitle = threadInfo.title,
-                                            resCount = threadInfo.resCount,
-                                        ),
-                                    )
-                                    val index = tabSessionStore.registerAndSelectThreadRoute(route)
-                                    if (index >= 0) navController.navigateToThreadScreen(route)
-                                }
-                            },
+                            onClick = { threadInfo -> openThread(uiState.boardInfo, threadInfo) },
                             onLongClick = { threadInfo ->
                                 routeViewModel.openThreadInfoSheet(tab.boardUrl, threadInfo)
                             },
@@ -537,22 +569,24 @@ fun BoardScaffold(
                                     ),
                                 )
                             },
-                            searchQuery = uiState.searchQuery,
+                            searchQuery = "",
                         )
-                        ThreadInfoBottomSheet(
-                            showThreadInfoSheet = uiState.showThreadInfoSheet,
-                            onDismissRequest = { routeViewModel.closeThreadInfoSheet(tab.boardUrl) },
-                            threadInfo = uiState.threadInfoSheetTarget,
-                            boardInfo = uiState.boardInfo,
-                            navController = navController,
-                            tabSessionStore = tabSessionStore,
-                            currentScreenRoute = boardRoute,
-                            showBoardAction = false,
-                            bookmarkStatus = uiState.threadInfoBookmarkStatusState,
-                            onBookmarkClick = {
-                                routeViewModel.openThreadInfoBookmarkSheet(tab.boardUrl)
-                            },
-                        )
+                        if (!isSearchOverlayOpen) {
+                            ThreadInfoBottomSheet(
+                                showThreadInfoSheet = uiState.showThreadInfoSheet,
+                                onDismissRequest = { routeViewModel.closeThreadInfoSheet(tab.boardUrl) },
+                                threadInfo = uiState.threadInfoSheetTarget,
+                                boardInfo = uiState.boardInfo,
+                                navController = navController,
+                                tabSessionStore = tabSessionStore,
+                                currentScreenRoute = boardRoute,
+                                showBoardAction = false,
+                                bookmarkStatus = uiState.threadInfoBookmarkStatusState,
+                                onBookmarkClick = {
+                                    routeViewModel.openThreadInfoBookmarkSheet(tab.boardUrl)
+                                },
+                            )
+                        }
                         BoardInfoBottomSheet(
                             showBoardInfoSheet = uiState.showBoardInfoSheet,
                             onDismissRequest = { routeViewModel.closeBoardInfoSheet(tab.boardUrl) },
@@ -568,17 +602,83 @@ fun BoardScaffold(
                 }
             }
 
+            // --- Fullscreen search overlay ---
+            BoardSearchOverlay(
+                searchBarState = searchBarState,
+                boardName = settledUiState.boardInfo.name,
+                query = settledUiState.searchQuery,
+                onQueryChange = { newQuery ->
+                    if (newQuery != settledUiState.searchQuery) {
+                        routeViewModel.updateSearchInput(
+                            settledTab.boardUrl,
+                            TextFieldValue(
+                                text = newQuery,
+                                selection = TextRange(newQuery.length),
+                            ),
+                        )
+                    }
+                },
+                onCloseSearch = {
+                    coroutineScope.launch { searchBarState.animateToCollapsed() }
+                },
+                onVoiceSearchClick = launchVoiceSearch,
+            ) {
+                BoardSearchResultContainer(
+                    query = settledUiState.searchQuery,
+                    hasMatches = settledUiState.searchResultThreads.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    BoardScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        threads = settledUiState.searchResultThreads,
+                        onClick = { threadInfo ->
+                            routeViewModel.setSearchMode(settledTab.boardUrl, false)
+                            openThread(settledUiState.boardInfo, threadInfo)
+                        },
+                        onLongClick = { threadInfo ->
+                            routeViewModel.openThreadInfoSheet(settledTab.boardUrl, threadInfo)
+                        },
+                        isRefreshing = false,
+                        onRefresh = {},
+                        searchQuery = settledUiState.searchQuery,
+                        contentPadding = PaddingValues(0.dp),
+                    )
+                }
+                // フルスクリーン検索ダイアログ内から開くシートは同一ダイアログ階層へ配置して前面に表示する。
+                ThreadInfoBottomSheet(
+                    showThreadInfoSheet = settledUiState.showThreadInfoSheet,
+                    onDismissRequest = { routeViewModel.closeThreadInfoSheet(settledTab.boardUrl) },
+                    threadInfo = settledUiState.threadInfoSheetTarget,
+                    boardInfo = settledUiState.boardInfo,
+                    navController = navController,
+                    tabSessionStore = tabSessionStore,
+                    currentScreenRoute = boardRoute,
+                    showBoardAction = false,
+                    bookmarkStatus = settledUiState.threadInfoBookmarkStatusState,
+                    onBookmarkClick = {
+                        routeViewModel.openThreadInfoBookmarkSheet(settledTab.boardUrl)
+                    },
+                )
+                BookmarkSheetHost(
+                    sheetState = threadInfoBookmarkSheetState,
+                    holder = routeViewModel.threadInfoBookmarkSheetHolderFor(settledTab.boardUrl),
+                    uiState = settledUiState.threadInfoBookmarkSheetState,
+                )
+            }
+
             // --- Overlays ---
             BookmarkSheetHost(
                 sheetState = bookmarkSheetState,
                 holder = routeViewModel.bookmarkSheetHolderFor(settledTab.boardUrl),
                 uiState = settledUiState.bookmarkSheetState,
             )
-            BookmarkSheetHost(
-                sheetState = threadInfoBookmarkSheetState,
-                holder = routeViewModel.threadInfoBookmarkSheetHolderFor(settledTab.boardUrl),
-                uiState = settledUiState.threadInfoBookmarkSheetState,
-            )
+            if (!isSearchOverlayOpen) {
+                BookmarkSheetHost(
+                    sheetState = threadInfoBookmarkSheetState,
+                    holder = routeViewModel.threadInfoBookmarkSheetHolderFor(settledTab.boardUrl),
+                    uiState = settledUiState.threadInfoBookmarkSheetState,
+                )
+            }
 
             val sortSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             if (settledUiState.showSortSheet) {

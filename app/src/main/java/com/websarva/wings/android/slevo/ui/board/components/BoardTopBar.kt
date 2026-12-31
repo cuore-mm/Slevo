@@ -1,22 +1,24 @@
 package com.websarva.wings.android.slevo.ui.board.components
 
-import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -29,7 +31,7 @@ import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -40,12 +42,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -57,32 +61,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * 板画面のスクロール方向に応じて App Bar 透明化およびルート下部ナビバー非表示の
+ * 板画面のスクロール方向に応じて App Bar 合体・透明化およびルート下部ナビバー非表示の
  * 状態遷移を管理する。
  *
- * 下方向スクロールが [collapseThresholdPx] を超えると隠蔽状態へ遷移し、
- * 上方向スクロールが [expandThresholdPx] を超えるか先頭へ戻ると通常表示へ復帰する。
+ * 下方向スクロールが [collapseThresholdPx] を超えると隠蔽状態へ遷移する。
+ * 下部ナビバー（[isCollapsed]）は上方向スクロールが [expandThresholdPx] を超えるか先頭へ戻ると復帰し、
+ * トップバー（[isTopBarCollapsed]）は途中での上スクロールでは戻らず、リスト先頭へ戻ったときのみ復帰する。
  */
 @Stable
 class BoardChromeScrollState(
@@ -90,8 +100,12 @@ class BoardChromeScrollState(
     private val expandThresholdPx: Float,
     initialCollapsed: Boolean = false,
 ) {
-    /** App Bar 透明化およびルート下部ナビバー非表示が有効かどうか。 */
+    /** ルート下部ナビバー非表示が有効かどうか。 */
     var isCollapsed: Boolean by mutableStateOf(initialCollapsed)
+        private set
+
+    /** App Bar 1段合体・透明化が有効かどうか。 */
+    var isTopBarCollapsed: Boolean by mutableStateOf(initialCollapsed)
         private set
 
     private var downwardAccumulatedPx: Float = 0f
@@ -100,56 +114,59 @@ class BoardChromeScrollState(
     /**
      * ユーザー操作による縦スクロール量を反映し、表示状態を更新する。
      *
-     * @param deltaY `NestedScrollConnection.onPreScroll` の `available.y`（下スクロールで負、上スクロールで正）。
-     * @param isAtTop リストが先頭位置にある場合は `true`。
+     * @param deltaY `NestedScrollConnection.onPreScroll` の `available.y`（下スクロールで負、
+     * 上スクロールで正）。
+     * @param isAtTop リスト先頭に達している場合は `true`。
      */
     fun onScrollDelta(deltaY: Float, isAtTop: Boolean) {
         if (isAtTop) {
-            // リスト先頭では常に通常表示を維持する。
             reset()
             return
         }
         when {
             deltaY < 0f -> {
+                // 下方向スクロールでは上方向蓄積をクリアし、一定量超えで隠蔽状態へ遷移する。
                 upwardAccumulatedPx = 0f
                 downwardAccumulatedPx += -deltaY
                 if (downwardAccumulatedPx >= collapseThresholdPx) {
                     isCollapsed = true
-                    downwardAccumulatedPx = 0f
+                    isTopBarCollapsed = true
                 }
             }
 
             deltaY > 0f -> {
+                // 途中の上方向スクロールでは下部ナビバーのみ復帰させ、トップバーは1段合体を維持する。
                 downwardAccumulatedPx = 0f
                 upwardAccumulatedPx += deltaY
                 if (upwardAccumulatedPx >= expandThresholdPx) {
                     isCollapsed = false
-                    upwardAccumulatedPx = 0f
                 }
             }
         }
     }
 
-    /** 通常表示状態へ戻し、累積スクロール量を初期化する。 */
+    /** 蓄積量を含めて通常表示状態へ戻す。 */
     fun reset() {
         isCollapsed = false
+        isTopBarCollapsed = false
         downwardAccumulatedPx = 0f
         upwardAccumulatedPx = 0f
     }
 }
 
 /**
- * [BoardChromeScrollState] と本文スクロール連携用の [NestedScrollConnection] を保持する。
+ * [BoardChromeScrollState] と `NestedScrollConnection` を束ねるコントローラ。
  */
-data class BoardChromeScrollController(
+@Stable
+class BoardChromeScrollController(
     val state: BoardChromeScrollState,
     val nestedScrollConnection: NestedScrollConnection,
 )
 
 /**
- * 板画面のスクロール連動コントローラーを生成する。
+ * 板画面のスクロール連動 UI 状態と `NestedScrollConnection` を生成して保持する。
  *
- * [enabled] が `false`（検索中など）の間は通常表示を維持する。
+ * `enabled` が `false`（検索展開中など）のときはスクロール入力を無視し、現在の表示状態を維持する。
  */
 @Composable
 fun rememberBoardChromeScrollController(
@@ -159,37 +176,25 @@ fun rememberBoardChromeScrollController(
     expandThreshold: Dp = 12.dp,
 ): BoardChromeScrollController {
     val density = LocalDensity.current
-    val collapseThresholdPx = with(density) { collapseThreshold.toPx().coerceAtLeast(1f) }
-    val expandThresholdPx = with(density) { expandThreshold.toPx().coerceAtLeast(1f) }
-    val updatedEnabled by rememberUpdatedState(enabled)
-    val updatedIsAtTop by rememberUpdatedState(isAtTop)
-
+    val collapseThresholdPx = with(density) { collapseThreshold.toPx() }
+    val expandThresholdPx = with(density) { expandThreshold.toPx() }
     val state = remember(collapseThresholdPx, expandThresholdPx) {
         BoardChromeScrollState(
             collapseThresholdPx = collapseThresholdPx,
             expandThresholdPx = expandThresholdPx,
         )
     }
-
-    LaunchedEffect(enabled) {
-        if (!enabled) {
-            state.reset()
-        }
-    }
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentIsAtTop by rememberUpdatedState(isAtTop)
 
     val connection = remember(state) {
         object : NestedScrollConnection {
-            override fun onPreScroll(
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (!updatedEnabled || source != NestedScrollSource.UserInput) {
-                    // Guard: ユーザー操作以外では表示状態を変えない。
-                    return Offset.Zero
-                }
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!currentEnabled) return Offset.Zero
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
                 state.onScrollDelta(
                     deltaY = available.y,
-                    isAtTop = updatedIsAtTop(),
+                    isAtTop = currentIsAtTop(),
                 )
                 return Offset.Zero
             }
@@ -205,137 +210,202 @@ fun rememberBoardChromeScrollController(
 }
 
 /**
- * 板画面の通常時・スクロール透明化対応 TopAppBar を描画する。
+ * 通常時（2段構成）の板トップバーが占める高さ（ステータスバー除く）。
  *
- * 通常時は左詰めタイトルと標準の [IconButton] を表示し、スクロール時は背景を透明化して
- * タイトルを隠し、左上を Wide・右上を Default の [FilledTonalIconButton] として残す。
+ * スクロール時のリスト先頭ジャンプを防ぐため、リストの `contentPadding.top` 基準として共有する。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+val BOARD_TOP_BAR_EXPANDED_HEIGHT: Dp =
+    TopAppBarDefaults.TopAppBarExpandedHeight +
+        SearchBarDefaults.InputFieldHeight +
+        8.dp
+
+/**
+ * 板画面のトップバーを描画する。
+ *
+ * 通常時は 1 段目にメニュー・板名・詳細、2 段目に横幅いっぱいの検索バー（「検索」）を表示し、
+ * スクロール時は背景を透明化して板名を隠し、空いた 1 段目中央へ検索バー（「(板名)を検索」）を
+ * スライド合体させて左右ボタンを [FilledTonalIconButton] へ切り替える。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardTopBar(
     title: String,
+    searchBarState: SearchBarState,
     isScrolled: Boolean,
     onMenuClick: () -> Unit,
-    onSortClick: () -> Unit,
+    onSearchBarClick: () -> Unit,
     onInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     loadProgress: Float = 0f,
 ) {
-    // --- Colors ---
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val transparentSurfaceColor = surfaceColor.copy(alpha = 0f)
-    val containerColor by animateColorAsState(
-        // Color.Transparent(黒 alpha=0) だと補間途中でグレーが混ざるため、同色 alpha=0 へ補間する。
-        targetValue = if (isScrolled) transparentSurfaceColor else surfaceColor,
-        label = "BoardTopBarContainerColor",
+    // --- Animation state ---
+    val collapseProgress by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "BoardTopBarCollapseProgress",
     )
+    val clampedProgress = collapseProgress.coerceIn(0f, 1f)
+    // 同じ surface 色の alpha だけを下げることで、補間途中のグレー化を防ぐ。
+    val containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 1f - clampedProgress)
+    val titleAlpha = (1f - clampedProgress * 2f).coerceIn(0f, 1f)
+    val searchColors = SearchBarDefaults.containedColors(state = searchBarState)
+    val isSearchBarVisible =
+        searchBarState.currentValue == SearchBarValue.Collapsed ||
+            searchBarState.targetValue == SearchBarValue.Expanded
+
+    val collapsedPlaceholder = if (title.isNotBlank()) {
+        stringResource(R.string.search_in_board_with_name, title)
+    } else {
+        stringResource(R.string.search_in_board)
+    }
+    val expandedPlaceholder = stringResource(R.string.search)
+    val currentPlaceholder = if (isScrolled) collapsedPlaceholder else expandedPlaceholder
+
+    val density = LocalDensity.current
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
 
     // --- Layout ---
-    Box(modifier = modifier.fillMaxWidth()) {
-        AnimatedVisibility(
-            visible = isScrolled,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            BoardStatusBarProtection()
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(containerColor),
+    ) {
+        if (clampedProgress > 0f) {
+            BoardStatusBarProtection(
+                modifier = Modifier.graphicsLayer { alpha = clampedProgress },
+            )
         }
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = containerColor,
-                scrolledContainerColor = transparentSurfaceColor,
-            ),
-            navigationIcon = {
-                Crossfade(
-                    targetState = isScrolled,
-                    label = "BoardTopBarMenuIcon",
-                ) { scrolled ->
-                    if (scrolled) {
-                        FilledTonalIconButton(
-                            onClick = onMenuClick,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(
-                                    IconButtonDefaults.smallContainerSize(
-                                        IconButtonDefaults.IconButtonWidthOption.Wide,
-                                    ),
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = stringResource(R.string.menu),
-                            )
-                        }
-                    } else {
-                        IconButton(
-                            onClick = onMenuClick,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(
-                                    IconButtonDefaults.smallContainerSize(
-                                        IconButtonDefaults.IconButtonWidthOption.Wide,
-                                    ),
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = stringResource(R.string.menu),
-                            )
-                        }
+
+        Layout(
+            modifier = Modifier.fillMaxWidth(),
+            content = {
+                Box(modifier = Modifier.layoutId(BoardTopBarSlot.MenuButton)) {
+                    BoardTopBarMenuButton(
+                        isScrolled = isScrolled,
+                        onClick = onMenuClick,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .layoutId(BoardTopBarSlot.Title)
+                        .graphicsLayer { alpha = titleAlpha },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (titleAlpha > 0f) {
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
-            },
-            title = {
-                AnimatedVisibility(
-                    visible = !isScrolled,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+
+                Box(modifier = Modifier.layoutId(BoardTopBarSlot.InfoButton)) {
+                    BoardTopBarInfoButton(
+                        isScrolled = isScrolled,
+                        onClick = onInfoClick,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .layoutId(BoardTopBarSlot.SearchBar)
+                        .alpha(if (isSearchBarVisible) 1f else 0f),
                 ) {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
+                    SearchBar(
+                        state = searchBarState,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = searchColors,
+                        inputField = {
+                            BoardCollapsedSearchBarContent(
+                                placeholder = currentPlaceholder,
+                                colors = searchColors,
+                                onClick = onSearchBarClick,
+                            )
+                        },
                     )
                 }
             },
-            actions = {
-                Crossfade(
-                    targetState = isScrolled,
-                    label = "BoardTopBarActionIcons",
-                ) { scrolled ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (scrolled) {
-                            FilledTonalIconButton(onClick = onSortClick) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Sort,
-                                    contentDescription = stringResource(R.string.sort),
-                                )
-                            }
-                            FilledTonalIconButton(onClick = onInfoClick) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(R.string.show_details),
-                                )
-                            }
-                        } else {
-                            IconButton(onClick = onSortClick) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Sort,
-                                    contentDescription = stringResource(R.string.sort),
-                                )
-                            }
-                            IconButton(onClick = onInfoClick) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(R.string.show_details),
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-        )
+        ) { measurables, constraints ->
+            val totalWidth = constraints.maxWidth
+            val row1HeightPx = TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx()
+            val searchBarHeightPx = SearchBarDefaults.InputFieldHeight.roundToPx()
+            val expandedBottomPaddingPx = BOARD_SEARCH_BAR_EXPANDED_BOTTOM_PADDING.roundToPx()
+            val expandedHorizontalPaddingPx = BOARD_SEARCH_BAR_EXPANDED_HORIZONTAL_PADDING.roundToPx()
+            val barHorizontalInsetPx = BOARD_TOP_BAR_HORIZONTAL_INSET.roundToPx()
+            val collapsedSearchGapPx = BOARD_SEARCH_BAR_COLLAPSED_GAP.roundToPx()
+            val titleHorizontalGapPx = BOARD_TITLE_HORIZONTAL_GAP.roundToPx()
+
+            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+            val menuPlaceable = measurables
+                .first { it.layoutId == BoardTopBarSlot.MenuButton }
+                .measure(looseConstraints)
+            val infoPlaceable = measurables
+                .first { it.layoutId == BoardTopBarSlot.InfoButton }
+                .measure(looseConstraints)
+
+            val titleStartX = barHorizontalInsetPx + menuPlaceable.width + titleHorizontalGapPx
+            val titleEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - titleHorizontalGapPx
+            val titleMaxWidth = (titleEndX - titleStartX).coerceAtLeast(0)
+            val titlePlaceable = measurables
+                .first { it.layoutId == BoardTopBarSlot.Title }
+                .measure(Constraints(minWidth = 0, maxWidth = titleMaxWidth, minHeight = 0, maxHeight = row1HeightPx))
+
+            // 2段時は全幅（左右 16dp）、1段合体時は左右ボタンの間のスペースへ補間する。
+            val expandedSearchX = expandedHorizontalPaddingPx
+            val expandedSearchWidth = (totalWidth - expandedHorizontalPaddingPx * 2).coerceAtLeast(0)
+            val collapsedSearchX = barHorizontalInsetPx + menuPlaceable.width + collapsedSearchGapPx
+            val collapsedSearchEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - collapsedSearchGapPx
+            val collapsedSearchWidth = (collapsedSearchEndX - collapsedSearchX).coerceAtLeast(0)
+
+            val currentSearchWidth = lerp(
+                start = expandedSearchWidth,
+                stop = collapsedSearchWidth,
+                fraction = clampedProgress,
+            ).coerceAtLeast(0)
+            val searchBarPlaceable = measurables
+                .first { it.layoutId == BoardTopBarSlot.SearchBar }
+                .measure(Constraints.fixed(width = currentSearchWidth, height = searchBarHeightPx))
+
+            val expandedContentHeight = row1HeightPx + searchBarHeightPx + expandedBottomPaddingPx
+            val currentContentHeight = lerp(
+                start = expandedContentHeight,
+                stop = row1HeightPx,
+                fraction = clampedProgress,
+            )
+            val totalHeight = statusBarTopPx + currentContentHeight
+
+            layout(totalWidth, totalHeight) {
+                val menuY = statusBarTopPx + (row1HeightPx - menuPlaceable.height) / 2
+                menuPlaceable.placeRelative(x = barHorizontalInsetPx, y = menuY)
+
+                val infoX = totalWidth - barHorizontalInsetPx - infoPlaceable.width
+                val infoY = statusBarTopPx + (row1HeightPx - infoPlaceable.height) / 2
+                infoPlaceable.placeRelative(x = infoX, y = infoY)
+
+                val titleY = statusBarTopPx + (row1HeightPx - titlePlaceable.height) / 2
+                titlePlaceable.placeRelative(x = titleStartX, y = titleY)
+
+                val expandedSearchY = statusBarTopPx + row1HeightPx
+                val collapsedSearchY = statusBarTopPx + (row1HeightPx - searchBarHeightPx) / 2
+                val currentSearchX = lerp(
+                    start = expandedSearchX,
+                    stop = collapsedSearchX,
+                    fraction = clampedProgress,
+                )
+                val currentSearchY = lerp(
+                    start = expandedSearchY,
+                    stop = collapsedSearchY,
+                    fraction = clampedProgress,
+                )
+                searchBarPlaceable.placeRelative(x = currentSearchX, y = currentSearchY)
+            }
+        }
 
         // --- Loading indicator ---
         if (isLoading) {
@@ -356,37 +426,160 @@ fun BoardTopBar(
 }
 
 /**
- * 板画面の検索モード用 AppBar（M3E [AppBarWithSearch]）を描画する。
+ * [BoardTopBar] 内の各要素をカスタム `Layout` で識別するためのスロット ID。
+ */
+private enum class BoardTopBarSlot {
+    MenuButton,
+    Title,
+    InfoButton,
+    SearchBar,
+}
+
+/**
+ * 板トップバー左上のメニューボタンを描画する。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoardTopBarMenuButton(
+    isScrolled: Boolean,
+    onClick: () -> Unit,
+) {
+    val buttonModifier = Modifier
+        .minimumInteractiveComponentSize()
+        .size(
+            IconButtonDefaults.smallContainerSize(
+                IconButtonDefaults.IconButtonWidthOption.Wide,
+            ),
+        )
+    Crossfade(
+        targetState = isScrolled,
+        label = "BoardTopBarMenuIcon",
+    ) { scrolled ->
+        if (scrolled) {
+            FilledTonalIconButton(
+                onClick = onClick,
+                modifier = buttonModifier,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = stringResource(R.string.menu),
+                )
+            }
+        } else {
+            IconButton(
+                onClick = onClick,
+                modifier = buttonModifier,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = stringResource(R.string.menu),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 板トップバー右上の板詳細ボタンを描画する。
+ */
+@Composable
+private fun BoardTopBarInfoButton(
+    isScrolled: Boolean,
+    onClick: () -> Unit,
+) {
+    Crossfade(
+        targetState = isScrolled,
+        label = "BoardTopBarInfoIcon",
+    ) { scrolled ->
+        if (scrolled) {
+            FilledTonalIconButton(onClick = onClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.show_details),
+                )
+            }
+        } else {
+            IconButton(onClick = onClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.show_details),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 折りたたみ状態の検索バー内部を描画する。
  *
- * 左上に戻るボタン、検索コンテナ末尾に未入力時の音声入力ボタン／入力時のクリアボタンを配置し、
- * フルスクリーン展開せずに背面のスレッド一覧をリアルタイムに絞り込む。
+ * フォーカス競合を避けるため入力フィールドは展開先へ委譲し、
+ * 折りたたみ時は公式 [SearchBarDefaults.InputField] と同一の寸法・トークンでタップを受け付ける。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoardSearchAppBar(
+private fun BoardCollapsedSearchBarContent(
+    placeholder: String,
+    colors: androidx.compose.material3.SearchBarColors,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SearchBarDefaults.InputFieldHeight)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Search,
+            contentDescription = null,
+            tint = colors.inputFieldColors.unfocusedLeadingIconColor,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Crossfade(
+            targetState = placeholder,
+            modifier = Modifier.weight(1f),
+            label = "BoardSearchBarPlaceholder",
+        ) { currentText ->
+            Text(
+                text = currentText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.inputFieldColors.unfocusedPlaceholderColor,
+            )
+        }
+    }
+}
+
+/**
+ * 板画面のフルスクリーン検索ビュー（M3E [ExpandedFullScreenContainedSearchBar]）を描画する。
+ *
+ * [BoardTopBar] と同じ [SearchBarState] を共有し、折りたたみ検索バーの位置から滑らかに全画面展開する。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BoardSearchOverlay(
+    searchBarState: SearchBarState,
+    boardName: String,
     query: String,
     onQueryChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
     onVoiceSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
-    @StringRes placeholderResId: Int = R.string.search_in_board,
-    autoFocus: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     // --- State and controllers ---
-    val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState(initialText = query)
-    val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val updatedOnQueryChange by rememberUpdatedState(onQueryChange)
-
-    val closeSearch: () -> Unit = {
-        keyboardController?.hide()
-        focusManager.clearFocus()
-        onCloseSearch()
+    val colors = SearchBarDefaults.containedColors(state = searchBarState)
+    val placeholderText = if (boardName.isNotBlank()) {
+        stringResource(R.string.search_in_board_with_name, boardName)
+    } else {
+        stringResource(R.string.search_in_board)
     }
-
-    BackHandler(onBack = closeSearch)
 
     // --- State synchronization ---
     LaunchedEffect(query) {
@@ -404,44 +597,45 @@ fun BoardSearchAppBar(
             }
     }
 
-    LaunchedEffect(autoFocus) {
-        if (!autoFocus) {
-            return@LaunchedEffect
-        }
-        focusRequester.requestFocus()
-        keyboardController?.show()
-    }
-
-    // --- Layout ---
-    AppBarWithSearch(
+    // --- Full-screen search bar ---
+    ExpandedFullScreenContainedSearchBar(
         state = searchBarState,
-        // AppBarWithSearch 内部は windowInsetsPadding の後に背景を描くため、外側で surface 色を塗る。
-        modifier = modifier.background(MaterialTheme.colorScheme.surface),
-        navigationIcon = {
-            IconButton(onClick = closeSearch) {
-                Icon(
-                    imageVector = ArrowBackIosCentered,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-        },
+        modifier = modifier,
+        colors = colors,
         inputField = {
             SearchBarDefaults.InputField(
-                state = textFieldState,
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
                 onSearch = {
                     keyboardController?.hide()
                     focusManager.clearFocus()
                 },
-                expanded = false,
-                onExpandedChange = {},
-                modifier = Modifier.focusRequester(focusRequester),
+                colors = colors.inputFieldColors,
                 placeholder = {
-                    Text(text = stringResource(placeholderResId))
+                    Text(
+                        text = placeholderText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    IconButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onCloseSearch()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = ArrowBackIosCentered,
+                            contentDescription = stringResource(R.string.back),
+                        )
+                    }
                 },
                 trailingIcon = {
                     AnimatedContent(
                         targetState = textFieldState.text.isNotEmpty(),
-                        label = "BoardSearchTrailingIcon",
+                        label = "BoardSearchOverlayTrailingIcon",
                     ) { hasQuery ->
                         if (hasQuery) {
                             IconButton(
@@ -473,19 +667,51 @@ fun BoardSearchAppBar(
                 },
             )
         },
+        content = content,
     )
+}
+
+/**
+ * フルスクリーン検索ビュー内の検索結果領域を描画する。
+ *
+ * 空入力時は何も表示せず、1 文字以上入力されていて一致が無い場合は空メッセージを表示する。
+ */
+@Composable
+fun BoardSearchResultContainer(
+    query: String,
+    hasMatches: Boolean,
+    modifier: Modifier = Modifier,
+    resultsContent: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        when {
+            query.isBlank() -> Unit
+            !hasMatches -> {
+                Text(
+                    text = stringResource(R.string.no_matching_threads),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 48.dp),
+                )
+            }
+
+            else -> resultsContent()
+        }
+    }
 }
 
 /**
  * 板画面の右下フローティングツールバー（M3E [HorizontalFloatingToolbar]）を描画する。
  *
- * 更新・検索ボタンとスレッド作成 FAB を常時展開状態で表示する。
+ * 更新・並び替えボタンとスレッド作成 FAB を常時展開状態で表示する。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BoardFloatingToolbar(
     onRefreshClick: () -> Unit,
-    onSearchClick: () -> Unit,
+    onSortClick: () -> Unit,
     onPostClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -510,10 +736,10 @@ fun BoardFloatingToolbar(
                 contentDescription = stringResource(R.string.refresh),
             )
         }
-        IconButton(onClick = onSearchClick) {
+        IconButton(onClick = onSortClick) {
             Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = stringResource(R.string.search),
+                imageVector = Icons.AutoMirrored.Outlined.Sort,
+                contentDescription = stringResource(R.string.sort),
             )
         }
     }
@@ -526,6 +752,7 @@ fun BoardFloatingToolbar(
  */
 @Composable
 private fun BoardStatusBarProtection(
+    modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val density = LocalDensity.current
@@ -533,7 +760,7 @@ private fun BoardStatusBarProtection(
         (WindowInsets.statusBars.getTop(this) * STATUS_BAR_PROTECTION_HEIGHT_MULTIPLIER).toDp()
     }
     Spacer(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(protectionHeight)
             .background(
@@ -549,30 +776,41 @@ private fun BoardStatusBarProtection(
 }
 
 private const val STATUS_BAR_PROTECTION_HEIGHT_MULTIPLIER = 1.2f
+private val BOARD_TOP_BAR_HORIZONTAL_INSET = 4.dp
+private val BOARD_TITLE_HORIZONTAL_GAP = 12.dp
+private val BOARD_SEARCH_BAR_EXPANDED_HORIZONTAL_PADDING = 16.dp
+private val BOARD_SEARCH_BAR_EXPANDED_BOTTOM_PADDING = 8.dp
+private val BOARD_SEARCH_BAR_COLLAPSED_GAP = 8.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true)
 @Composable
 fun BoardTopBarNormalPreview() {
     SlevoTheme {
+        val searchBarState = rememberContainedSearchBarState()
         BoardTopBar(
             title = "スマートフォンアプリ",
+            searchBarState = searchBarState,
             isScrolled = false,
             onMenuClick = {},
-            onSortClick = {},
+            onSearchBarClick = {},
             onInfoClick = {},
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true)
 @Composable
 fun BoardTopBarScrolledPreview() {
     SlevoTheme {
+        val searchBarState = rememberContainedSearchBarState()
         BoardTopBar(
             title = "スマートフォンアプリ",
+            searchBarState = searchBarState,
             isScrolled = true,
             onMenuClick = {},
-            onSortClick = {},
+            onSearchBarClick = {},
             onInfoClick = {},
         )
     }
@@ -580,28 +818,12 @@ fun BoardTopBarScrolledPreview() {
 
 @Preview(showBackground = true)
 @Composable
-fun BoardSearchAppBarEmptyPreview() {
+fun BoardSearchResultEmptyMatchPreview() {
     SlevoTheme {
-        BoardSearchAppBar(
-            query = "",
-            onQueryChange = {},
-            onCloseSearch = {},
-            onVoiceSearchClick = {},
-            autoFocus = false,
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun BoardSearchAppBarTypingPreview() {
-    SlevoTheme {
-        BoardSearchAppBar(
-            query = "Compose",
-            onQueryChange = {},
-            onCloseSearch = {},
-            onVoiceSearchClick = {},
-            autoFocus = false,
+        BoardSearchResultContainer(
+            query = "該当なし",
+            hasMatches = false,
+            resultsContent = {},
         )
     }
 }
@@ -612,7 +834,7 @@ fun BoardFloatingToolbarPreview() {
     SlevoTheme {
         BoardFloatingToolbar(
             onRefreshClick = {},
-            onSearchClick = {},
+            onSortClick = {},
             onPostClick = {},
         )
     }

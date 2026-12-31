@@ -137,6 +137,38 @@ class BoardRouteViewModelTest {
     }
 
     @Test
+    fun searchResultThreads_emptyWhenQueryBlankAndFiltersWithoutMutatingNormalThreads() = runTest {
+        val tab = boardTab("https://example.com/test/", "board")
+        val dependencies = mockDependencies(listOf(tab), tab.boardUrl)
+        every { dependencies.boardRepository.observeThreads(tab.boardId) } returns flowOf(
+            listOf(
+                ThreadInfo(title = "Compose入門", key = "1"),
+                ThreadInfo(title = "Kotlin入門", key = "2"),
+            ),
+        )
+        val viewModel = dependencies.createViewModel()
+        val uiState = viewModel.uiStateFor(tab.boardUrl)
+        val collectJob = backgroundScope.launch { uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(2, uiState.value.threads?.size)
+        assertTrue(uiState.value.searchResultThreads.isEmpty())
+
+        viewModel.setSearchMode(tab.boardUrl, true)
+        viewModel.updateSearchInput(tab.boardUrl, TextFieldValue("Compose"))
+        advanceUntilIdle()
+
+        assertEquals(2, uiState.value.threads?.size)
+        assertEquals(listOf("Compose入門"), uiState.value.searchResultThreads.map { it.title })
+
+        viewModel.setSearchMode(tab.boardUrl, false)
+        advanceUntilIdle()
+
+        assertTrue(uiState.value.searchResultThreads.isEmpty())
+        collectJob.cancelAndJoin()
+    }
+
+    @Test
     fun boardInfoSheet_openAndClose_updatesSessionState() {
         val tab = boardTab("https://example.com/test/", "board")
         val dependencies = mockDependencies(listOf(tab), tab.boardUrl)

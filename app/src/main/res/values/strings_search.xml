@@ -8,5 +8,7 @@
     <string name="search_board_hint">板名またはURLで検索</string>
     <string name="search_in_thread">スレッド内を検索</string>
     <string name="search_in_board">板内を検索</string>
+    <string name="search_in_board_with_name">%1$sを検索</string>
+    <string name="no_matching_threads">一致するスレッドがありません</string>
     <string name="search_results_empty">検索結果がありません</string>
 </resources>

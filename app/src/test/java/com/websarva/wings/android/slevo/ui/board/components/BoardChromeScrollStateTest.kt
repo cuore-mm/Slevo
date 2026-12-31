@@ -18,13 +18,15 @@ class BoardChromeScrollStateTest {
 
         state.onScrollDelta(deltaY = -10f, isAtTop = false)
         assertFalse(state.isCollapsed)
+        assertFalse(state.isTopBarCollapsed)
 
         state.onScrollDelta(deltaY = -14f, isAtTop = false)
         assertTrue(state.isCollapsed)
+        assertTrue(state.isTopBarCollapsed)
     }
 
     @Test
-    fun smallUpwardScrollExceedingExpandThreshold_restoresChrome() {
+    fun smallUpwardScrollExceedingExpandThreshold_restoresNavBarButKeepsTopBarCollapsed() {
         val state = BoardChromeScrollState(
             collapseThresholdPx = 24f,
             expandThresholdPx = 12f,
@@ -33,13 +35,15 @@ class BoardChromeScrollStateTest {
 
         state.onScrollDelta(deltaY = 6f, isAtTop = false)
         assertTrue(state.isCollapsed)
+        assertTrue(state.isTopBarCollapsed)
 
         state.onScrollDelta(deltaY = 6f, isAtTop = false)
         assertFalse(state.isCollapsed)
+        assertTrue(state.isTopBarCollapsed)
     }
 
     @Test
-    fun reachingListTop_alwaysRestoresChrome() {
+    fun reachingListTop_alwaysRestoresNavBarAndTopBar() {
         val state = BoardChromeScrollState(
             collapseThresholdPx = 24f,
             expandThresholdPx = 12f,
@@ -48,6 +52,7 @@ class BoardChromeScrollStateTest {
 
         state.onScrollDelta(deltaY = -40f, isAtTop = true)
         assertFalse(state.isCollapsed)
+        assertFalse(state.isTopBarCollapsed)
     }
 
     @Test
@@ -61,8 +66,10 @@ class BoardChromeScrollStateTest {
         state.onScrollDelta(deltaY = 4f, isAtTop = false)
         state.onScrollDelta(deltaY = -10f, isAtTop = false)
         assertFalse(state.isCollapsed)
+        assertFalse(state.isTopBarCollapsed)
 
         state.onScrollDelta(deltaY = -14f, isAtTop = false)
         assertTrue(state.isCollapsed)
+        assertTrue(state.isTopBarCollapsed)
     }
 }

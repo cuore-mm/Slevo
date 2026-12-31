@@ -275,7 +275,7 @@ class BoardRouteViewModel @Inject constructor(
         val settingsFlow = settingsRepository.observeGestureSettings()
         val threadsFlow = tabFlow.flatMapLatest { tab ->
             if (tab == null) {
-                flowOf(emptyList())
+                flowOf(emptyList<ThreadInfo>() to emptyList())
             } else {
                 combine(
                     boardRepository.observeThreads(tab.boardId),
@@ -304,14 +304,28 @@ class BoardRouteViewModel @Inject constructor(
                                     ng.boardId to regex
                                 }.getOrNull()
                             }
-                    boardThreadListTransformUseCase.filterAndSort(
+                    val normalThreads = boardThreadListTransformUseCase.filterAndSort(
                         allThreads = historyMerged,
-                        searchQuery = session.searchQuery,
+                        searchQuery = "",
                         threadTitleNg = titleNg,
                         boardId = tab.boardId,
                         sortKey = session.currentSortKey,
                         ascending = session.isSortAscending,
                     )
+                    // フルスクリーン検索では空入力時にスレッドを表示せず、入力時のみ絞り込み結果を生成する。
+                    val searchResults = if (session.searchQuery.isBlank()) {
+                        emptyList()
+                    } else {
+                        boardThreadListTransformUseCase.filterAndSort(
+                            allThreads = historyMerged,
+                            searchQuery = session.searchQuery,
+                            threadTitleNg = titleNg,
+                            boardId = tab.boardId,
+                            sortKey = session.currentSortKey,
+                            ascending = session.isSortAscending,
+                        )
+                    }
+                    normalThreads to searchResults
                 }
             }
         }
@@ -328,14 +342,15 @@ class BoardRouteViewModel @Inject constructor(
             bookmarkStatusesFlow,
             settingsFlow,
             threadsFlow,
-        ) { tab, session, bookmarkStatuses, gestureSettings, threads ->
+        ) { tab, session, bookmarkStatuses, gestureSettings, threadLists ->
             BoardRouteBaseUiStateInput(
                 tab = tab,
                 session = session,
                 bookmarkStatus = bookmarkStatuses.first,
                 threadInfoBookmarkStatus = bookmarkStatuses.second,
                 gestureSettings = gestureSettings,
-                threads = threads,
+                threads = threadLists.first,
+                searchResultThreads = threadLists.second,
             )
         }
 
@@ -350,6 +365,7 @@ class BoardRouteViewModel @Inject constructor(
                 BoardInfo(boardId = tab.boardId, name = tab.boardName, url = tab.boardUrl)
             BoardUiState(
                 threads = baseInput.threads,
+                searchResultThreads = baseInput.searchResultThreads,
                 boardInfo = boardInfo,
                 bookmarkStatusState = baseInput.bookmarkStatus,
                 bookmarkSheetState = bookmarkSheetState,
@@ -568,4 +584,5 @@ private data class BoardRouteBaseUiStateInput(
     val threadInfoBookmarkStatus: BookmarkStatusState,
     val gestureSettings: com.websarva.wings.android.slevo.data.model.GestureSettings,
     val threads: List<ThreadInfo>,
+    val searchResultThreads: List<ThreadInfo>,
 )
