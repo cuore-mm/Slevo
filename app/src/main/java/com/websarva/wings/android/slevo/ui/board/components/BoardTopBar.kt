@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
@@ -209,6 +211,12 @@ fun rememberBoardChromeScrollController(
     }
 }
 
+private val BOARD_LOADING_INDICATOR_VERTICAL_MARGIN = 2.dp
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val BOARD_LOADING_INDICATOR_SLOT_HEIGHT =
+    WavyProgressIndicatorDefaults.LinearContainerHeight + BOARD_LOADING_INDICATOR_VERTICAL_MARGIN * 2
+
 /**
  * 通常時（2段構成）の板トップバーが占める高さ（ステータスバー除く）。
  *
@@ -218,7 +226,7 @@ fun rememberBoardChromeScrollController(
 val BOARD_TOP_BAR_EXPANDED_HEIGHT: Dp =
     TopAppBarDefaults.TopAppBarExpandedHeight +
         SearchBarDefaults.InputFieldHeight +
-        8.dp
+        BOARD_LOADING_INDICATOR_SLOT_HEIGHT
 
 /**
  * 板画面のトップバーを描画する。
@@ -267,154 +275,168 @@ fun BoardTopBar(
     val statusBarTopPx = WindowInsets.statusBars.getTop(density)
 
     // --- Layout ---
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(containerColor),
-    ) {
-        if (clampedProgress > 0f) {
-            BoardStatusBarProtection(
-                modifier = Modifier.graphicsLayer { alpha = clampedProgress },
-            )
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(containerColor),
+        ) {
+            if (clampedProgress > 0f) {
+                BoardStatusBarProtection(
+                    modifier = Modifier.graphicsLayer { alpha = clampedProgress },
+                )
+            }
 
-        Layout(
-            modifier = Modifier.fillMaxWidth(),
-            content = {
-                Box(modifier = Modifier.layoutId(BoardTopBarSlot.MenuButton)) {
-                    BoardTopBarMenuButton(
-                        isScrolled = isScrolled,
-                        onClick = onMenuClick,
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .layoutId(BoardTopBarSlot.Title)
-                        .graphicsLayer { alpha = titleAlpha },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (titleAlpha > 0f) {
-                        Text(
-                            text = title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+            Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    Box(modifier = Modifier.layoutId(BoardTopBarSlot.MenuButton)) {
+                        BoardTopBarMenuButton(
+                            isScrolled = isScrolled,
+                            onClick = onMenuClick,
                         )
                     }
-                }
 
-                Box(modifier = Modifier.layoutId(BoardTopBarSlot.InfoButton)) {
-                    BoardTopBarInfoButton(
-                        isScrolled = isScrolled,
-                        onClick = onInfoClick,
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .layoutId(BoardTopBarSlot.SearchBar)
-                        .alpha(if (isSearchBarVisible) 1f else 0f),
-                ) {
-                    SearchBar(
-                        state = searchBarState,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = searchColors,
-                        inputField = {
-                            BoardCollapsedSearchBarContent(
-                                placeholder = currentPlaceholder,
-                                colors = searchColors,
-                                onClick = onSearchBarClick,
+                    Box(
+                        modifier = Modifier
+                            .layoutId(BoardTopBarSlot.Title)
+                            .graphicsLayer { alpha = titleAlpha },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (titleAlpha > 0f) {
+                            Text(
+                                text = title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                        },
+                        }
+                    }
+
+                    Box(modifier = Modifier.layoutId(BoardTopBarSlot.InfoButton)) {
+                        BoardTopBarInfoButton(
+                            isScrolled = isScrolled,
+                            onClick = onInfoClick,
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .layoutId(BoardTopBarSlot.SearchBar)
+                            .alpha(if (isSearchBarVisible) 1f else 0f),
+                    ) {
+                        SearchBar(
+                            state = searchBarState,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = searchColors,
+                            inputField = {
+                                BoardCollapsedSearchBarContent(
+                                    placeholder = currentPlaceholder,
+                                    colors = searchColors,
+                                    onClick = onSearchBarClick,
+                                )
+                            },
+                        )
+                    }
+                },
+            ) { measurables, constraints ->
+                val totalWidth = constraints.maxWidth
+                val row1HeightPx = TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx()
+                val searchBarHeightPx = SearchBarDefaults.InputFieldHeight.roundToPx()
+                val expandedHorizontalPaddingPx = BOARD_SEARCH_BAR_EXPANDED_HORIZONTAL_PADDING.roundToPx()
+                val barHorizontalInsetPx = BOARD_TOP_BAR_HORIZONTAL_INSET.roundToPx()
+                val collapsedSearchGapPx = BOARD_SEARCH_BAR_COLLAPSED_GAP.roundToPx()
+                val titleHorizontalGapPx = BOARD_TITLE_HORIZONTAL_GAP.roundToPx()
+
+                val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+                val menuPlaceable = measurables
+                    .first { it.layoutId == BoardTopBarSlot.MenuButton }
+                    .measure(looseConstraints)
+                val infoPlaceable = measurables
+                    .first { it.layoutId == BoardTopBarSlot.InfoButton }
+                    .measure(looseConstraints)
+
+                val titleStartX = barHorizontalInsetPx + menuPlaceable.width + titleHorizontalGapPx
+                val titleEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - titleHorizontalGapPx
+                val titleMaxWidth = (titleEndX - titleStartX).coerceAtLeast(0)
+                val titlePlaceable = measurables
+                    .first { it.layoutId == BoardTopBarSlot.Title }
+                    .measure(
+                        Constraints(
+                            minWidth = 0,
+                            maxWidth = titleMaxWidth,
+                            minHeight = 0,
+                            maxHeight = row1HeightPx,
+                        ),
                     )
+
+                // 2段時は全幅（左右 16dp）、1段合体時は左右ボタンの間のスペースへ補間する。
+                val expandedSearchX = expandedHorizontalPaddingPx
+                val expandedSearchWidth = (totalWidth - expandedHorizontalPaddingPx * 2).coerceAtLeast(0)
+                val collapsedSearchX = barHorizontalInsetPx + menuPlaceable.width + collapsedSearchGapPx
+                val collapsedSearchEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - collapsedSearchGapPx
+                val collapsedSearchWidth = (collapsedSearchEndX - collapsedSearchX).coerceAtLeast(0)
+
+                val currentSearchWidth = lerp(
+                    start = expandedSearchWidth,
+                    stop = collapsedSearchWidth,
+                    fraction = clampedProgress,
+                ).coerceAtLeast(0)
+                val searchBarPlaceable = measurables
+                    .first { it.layoutId == BoardTopBarSlot.SearchBar }
+                    .measure(Constraints.fixed(width = currentSearchWidth, height = searchBarHeightPx))
+
+                val expandedContentHeight = row1HeightPx + searchBarHeightPx
+                val currentContentHeight = lerp(
+                    start = expandedContentHeight,
+                    stop = row1HeightPx,
+                    fraction = clampedProgress,
+                )
+                val totalHeight = statusBarTopPx + currentContentHeight
+
+                layout(totalWidth, totalHeight) {
+                    val menuY = statusBarTopPx + (row1HeightPx - menuPlaceable.height) / 2
+                    menuPlaceable.placeRelative(x = barHorizontalInsetPx, y = menuY)
+
+                    val infoX = totalWidth - barHorizontalInsetPx - infoPlaceable.width
+                    val infoY = statusBarTopPx + (row1HeightPx - infoPlaceable.height) / 2
+                    infoPlaceable.placeRelative(x = infoX, y = infoY)
+
+                    val titleY = statusBarTopPx + (row1HeightPx - titlePlaceable.height) / 2
+                    titlePlaceable.placeRelative(x = titleStartX, y = titleY)
+
+                    val expandedSearchY = statusBarTopPx + row1HeightPx
+                    val collapsedSearchY = statusBarTopPx + (row1HeightPx - searchBarHeightPx) / 2
+                    val currentSearchX = lerp(
+                        start = expandedSearchX,
+                        stop = collapsedSearchX,
+                        fraction = clampedProgress,
+                    )
+                    val currentSearchY = lerp(
+                        start = expandedSearchY,
+                        stop = collapsedSearchY,
+                        fraction = clampedProgress,
+                    )
+                    searchBarPlaceable.placeRelative(x = currentSearchX, y = currentSearchY)
                 }
-            },
-        ) { measurables, constraints ->
-            val totalWidth = constraints.maxWidth
-            val row1HeightPx = TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx()
-            val searchBarHeightPx = SearchBarDefaults.InputFieldHeight.roundToPx()
-            val expandedBottomPaddingPx = BOARD_SEARCH_BAR_EXPANDED_BOTTOM_PADDING.roundToPx()
-            val expandedHorizontalPaddingPx = BOARD_SEARCH_BAR_EXPANDED_HORIZONTAL_PADDING.roundToPx()
-            val barHorizontalInsetPx = BOARD_TOP_BAR_HORIZONTAL_INSET.roundToPx()
-            val collapsedSearchGapPx = BOARD_SEARCH_BAR_COLLAPSED_GAP.roundToPx()
-            val titleHorizontalGapPx = BOARD_TITLE_HORIZONTAL_GAP.roundToPx()
-
-            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-            val menuPlaceable = measurables
-                .first { it.layoutId == BoardTopBarSlot.MenuButton }
-                .measure(looseConstraints)
-            val infoPlaceable = measurables
-                .first { it.layoutId == BoardTopBarSlot.InfoButton }
-                .measure(looseConstraints)
-
-            val titleStartX = barHorizontalInsetPx + menuPlaceable.width + titleHorizontalGapPx
-            val titleEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - titleHorizontalGapPx
-            val titleMaxWidth = (titleEndX - titleStartX).coerceAtLeast(0)
-            val titlePlaceable = measurables
-                .first { it.layoutId == BoardTopBarSlot.Title }
-                .measure(Constraints(minWidth = 0, maxWidth = titleMaxWidth, minHeight = 0, maxHeight = row1HeightPx))
-
-            // 2段時は全幅（左右 16dp）、1段合体時は左右ボタンの間のスペースへ補間する。
-            val expandedSearchX = expandedHorizontalPaddingPx
-            val expandedSearchWidth = (totalWidth - expandedHorizontalPaddingPx * 2).coerceAtLeast(0)
-            val collapsedSearchX = barHorizontalInsetPx + menuPlaceable.width + collapsedSearchGapPx
-            val collapsedSearchEndX = totalWidth - barHorizontalInsetPx - infoPlaceable.width - collapsedSearchGapPx
-            val collapsedSearchWidth = (collapsedSearchEndX - collapsedSearchX).coerceAtLeast(0)
-
-            val currentSearchWidth = lerp(
-                start = expandedSearchWidth,
-                stop = collapsedSearchWidth,
-                fraction = clampedProgress,
-            ).coerceAtLeast(0)
-            val searchBarPlaceable = measurables
-                .first { it.layoutId == BoardTopBarSlot.SearchBar }
-                .measure(Constraints.fixed(width = currentSearchWidth, height = searchBarHeightPx))
-
-            val expandedContentHeight = row1HeightPx + searchBarHeightPx + expandedBottomPaddingPx
-            val currentContentHeight = lerp(
-                start = expandedContentHeight,
-                stop = row1HeightPx,
-                fraction = clampedProgress,
-            )
-            val totalHeight = statusBarTopPx + currentContentHeight
-
-            layout(totalWidth, totalHeight) {
-                val menuY = statusBarTopPx + (row1HeightPx - menuPlaceable.height) / 2
-                menuPlaceable.placeRelative(x = barHorizontalInsetPx, y = menuY)
-
-                val infoX = totalWidth - barHorizontalInsetPx - infoPlaceable.width
-                val infoY = statusBarTopPx + (row1HeightPx - infoPlaceable.height) / 2
-                infoPlaceable.placeRelative(x = infoX, y = infoY)
-
-                val titleY = statusBarTopPx + (row1HeightPx - titlePlaceable.height) / 2
-                titlePlaceable.placeRelative(x = titleStartX, y = titleY)
-
-                val expandedSearchY = statusBarTopPx + row1HeightPx
-                val collapsedSearchY = statusBarTopPx + (row1HeightPx - searchBarHeightPx) / 2
-                val currentSearchX = lerp(
-                    start = expandedSearchX,
-                    stop = collapsedSearchX,
-                    fraction = clampedProgress,
-                )
-                val currentSearchY = lerp(
-                    start = expandedSearchY,
-                    stop = collapsedSearchY,
-                    fraction = clampedProgress,
-                )
-                searchBarPlaceable.placeRelative(x = currentSearchX, y = currentSearchY)
             }
         }
 
         // --- Loading indicator ---
-        SlevoLoadingProgressBar(
-            isLoading = isLoading,
-            progress = loadProgress,
+        // バー本体の直下に固定高さの透明スロットを並べ、2段・1段いずれでも検索バーと重ならないようにする。
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-        )
+                .fillMaxWidth()
+                .height(BOARD_LOADING_INDICATOR_SLOT_HEIGHT),
+            contentAlignment = Alignment.Center,
+        ) {
+            SlevoLoadingProgressBar(
+                isLoading = isLoading,
+                progress = loadProgress,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -772,7 +794,6 @@ private const val STATUS_BAR_PROTECTION_HEIGHT_MULTIPLIER = 1.2f
 private val BOARD_TOP_BAR_HORIZONTAL_INSET = 4.dp
 private val BOARD_TITLE_HORIZONTAL_GAP = 12.dp
 private val BOARD_SEARCH_BAR_EXPANDED_HORIZONTAL_PADDING = 16.dp
-private val BOARD_SEARCH_BAR_EXPANDED_BOTTOM_PADDING = 8.dp
 private val BOARD_SEARCH_BAR_COLLAPSED_GAP = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
