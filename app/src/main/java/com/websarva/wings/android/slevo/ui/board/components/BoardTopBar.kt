@@ -40,7 +40,6 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
@@ -82,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.websarva.wings.android.slevo.R
+import com.websarva.wings.android.slevo.ui.common.SlevoLoadingProgressBar
 import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -408,20 +408,13 @@ fun BoardTopBar(
         }
 
         // --- Loading indicator ---
-        if (isLoading) {
-            val progressModifier = Modifier
+        SlevoLoadingProgressBar(
+            isLoading = isLoading,
+            progress = loadProgress,
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(2.dp)
-            if (loadProgress > 0f && loadProgress < 1f) {
-                LinearProgressIndicator(
-                    progress = { loadProgress.coerceIn(0f, 1f) },
-                    modifier = progressModifier,
-                )
-            } else {
-                LinearProgressIndicator(modifier = progressModifier)
-            }
-        }
+                .fillMaxWidth(),
+        )
     }
 }
 

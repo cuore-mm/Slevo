@@ -2,7 +2,6 @@ package com.websarva.wings.android.slevo.ui.tabs.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,17 +30,19 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.data.model.TabPage
+import com.websarva.wings.android.slevo.ui.common.SlevoLoadingProgressBar
 import com.websarva.wings.android.slevo.ui.tabs.model.ThreadTabRefreshProgress
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -82,6 +84,12 @@ internal fun TabListBottomControls(
     val isBoardPage = pagerState.currentPage == TabPage.BOARD.index
     val coroutineScope = rememberCoroutineScope()
     val indicatorProgress = refreshProgress?.progress ?: 0f
+    var lastRefreshProgress by remember { mutableFloatStateOf(indicatorProgress) }
+    LaunchedEffect(isRefreshing, refreshProgress) {
+        if (isRefreshing) {
+            lastRefreshProgress = refreshProgress?.progress ?: 0f
+        }
+    }
     val lastSelectedTabCount = remember { mutableIntStateOf(selectedTabCount) }
 
     // 選択終了時は集合のクリアが先行するため、終了アニメーション中だけ最後の件数を保持する。
@@ -166,6 +174,7 @@ internal fun TabListBottomControls(
                             TabListRefreshProgressSlot(
                                 isVisible = isRefreshing,
                                 progress = indicatorProgress,
+                                completeOnFinish = lastRefreshProgress >= 1f,
                             )
                         }
                     }
@@ -265,30 +274,24 @@ private fun TabListInlineSection(
 /**
  * 更新中のみ進捗を描画するための固定スロットを提供する。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TabListRefreshProgressSlot(
     isVisible: Boolean,
     progress: Float,
+    completeOnFinish: Boolean,
 ) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 300),
-        label = "tabRefreshProgress",
-    )
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(TabListLayoutDefaults.bottomProgressHeight),
         contentAlignment = Alignment.Center,
     ) {
-        if (isVisible) {
-            LinearWavyProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SlevoLoadingProgressBar(
+            isLoading = isVisible,
+            progress = progress,
+            completeOnFinish = completeOnFinish,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
