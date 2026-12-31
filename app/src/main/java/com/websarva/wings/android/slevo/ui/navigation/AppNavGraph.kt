@@ -44,6 +44,8 @@ fun AppNavGraph(
     openDrawer: () -> Unit,
     tabSessionStore: TabSessionStore,
     sharedTransitionScope: SharedTransitionScope,
+    isNavigationBottomBarHidden: Boolean = false,
+    onNavigationBottomBarHiddenChange: (Boolean) -> Unit = {},
     onExitApp: () -> Unit = {},
 ) {
     NavHost(
@@ -205,6 +207,8 @@ fun AppNavGraph(
                 tabSessionStore = tabSessionStore,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = this@composable,
+                isNavigationBottomBarHidden = isNavigationBottomBarHidden,
+                onNavigationBottomBarHiddenChange = onNavigationBottomBarHiddenChange,
             )
         }
         //スレッド画面

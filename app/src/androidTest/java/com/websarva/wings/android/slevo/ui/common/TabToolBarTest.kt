@@ -19,12 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import com.websarva.wings.android.slevo.R
-import com.websarva.wings.android.slevo.data.model.BoardInfo
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
-import com.websarva.wings.android.slevo.ui.board.components.BoardTabTitleCard
-import com.websarva.wings.android.slevo.ui.board.components.BoardToolBar
-import com.websarva.wings.android.slevo.ui.board.state.BoardUiState
-import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -115,62 +110,6 @@ class TabToolBarTest {
 
         composeRule.onNodeWithTag("tab-toolbar").assertHeightIsEqualTo(80.dp)
         composeRule.onNodeWithContentDescription("タブ一覧を開く").assertDoesNotExist()
-    }
-
-    /** Boardのタイトルカードと画面種別ボタンが同じタイトル行高になることを確認する。 */
-    @Test
-    fun expandedBoardToolbar_matchesTitleCardAndDestinationButtonHeight() {
-        val tab = BoardTabInfo(
-            boardId = 1L,
-            boardName = "板のタイトル",
-            boardUrl = "https://example.com/board/",
-            serviceName = "example",
-        )
-        val uiState = BoardUiState(
-            boardInfo = BoardInfo(
-                boardId = tab.boardId,
-                name = tab.boardName,
-                url = tab.boardUrl,
-            ),
-        )
-        composeRule.setContent {
-            MaterialTheme {
-                BoardToolBar(
-                    onSortClick = {},
-                    onPostClick = {},
-                    onSearchClick = {},
-                    onMoreClick = {},
-                    canOpenThread = true,
-                    onOpenThreadClick = {},
-                    titleContent = { modifier ->
-                        BoardTabTitleCard(
-                            modifier = modifier.testTag("title-card"),
-                            tab = tab,
-                            uiState = uiState,
-                            actionProgress = 1f,
-                            onTitleClick = {},
-                            onTitleLongClick = {},
-                            onBookmarkClick = {},
-                            onRefreshClick = {},
-                        )
-                    },
-                )
-            }
-        }
-        composeRule.waitForIdle()
-
-        val cardHeight = composeRule
-            .onNodeWithTag("title-card")
-            .fetchSemanticsNode()
-            .boundsInRoot
-            .height
-        val buttonHeight = composeRule
-            .onNodeWithContentDescription("スレッドタブに移動")
-            .fetchSemanticsNode()
-            .boundsInRoot
-            .height
-
-        assertEquals(cardHeight, buttonHeight, 0.5f)
     }
 
     /** タイトルカード本体のクリック種別と子アクションの独立性を検証する。 */

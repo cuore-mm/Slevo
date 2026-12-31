@@ -187,7 +187,7 @@ class BoardRouteViewModelTest {
     }
 
     @Test
-    fun moreSheet_openAndClose_updatesOnlyTargetTab() {
+    fun boardInfoSheet_openAndClose_updatesOnlyTargetTab() {
         val firstTab = boardTab("https://example.com/first/", "first")
         val secondTab = boardTab("https://example.com/second/", "second")
         val dependencies = mockDependencies(
@@ -196,15 +196,15 @@ class BoardRouteViewModelTest {
         )
         val viewModel = dependencies.createViewModel()
 
-        viewModel.openMoreSheet(firstTab.boardUrl)
+        viewModel.openBoardInfoSheet(firstTab.boardUrl)
 
-        assertTrue(dependencies.sessionStates.value[firstTab.boardUrl]?.showMoreSheet == true)
-        assertTrue(dependencies.sessionStates.value[secondTab.boardUrl]?.showMoreSheet == false)
+        assertTrue(dependencies.sessionStates.value[firstTab.boardUrl]?.showBoardInfoSheet == true)
+        assertTrue(dependencies.sessionStates.value[secondTab.boardUrl]?.showBoardInfoSheet == false)
 
-        viewModel.closeMoreSheet(firstTab.boardUrl)
+        viewModel.closeBoardInfoSheet(firstTab.boardUrl)
 
-        assertEquals(false, dependencies.sessionStates.value[firstTab.boardUrl]?.showMoreSheet)
-        assertEquals(false, dependencies.sessionStates.value[secondTab.boardUrl]?.showMoreSheet)
+        assertEquals(false, dependencies.sessionStates.value[firstTab.boardUrl]?.showBoardInfoSheet)
+        assertEquals(false, dependencies.sessionStates.value[secondTab.boardUrl]?.showBoardInfoSheet)
     }
 
     @Test

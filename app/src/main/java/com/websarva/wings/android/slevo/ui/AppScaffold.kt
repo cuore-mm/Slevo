@@ -2,6 +2,10 @@ package com.websarva.wings.android.slevo.ui
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -18,11 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -33,6 +40,7 @@ import com.websarva.wings.android.slevo.ui.navigation.AppNavGraph
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.settings.SettingsViewModel
 import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
+import com.websarva.wings.android.slevo.ui.util.isInRoute
 import com.websarva.wings.android.slevo.ui.util.isRootTabRoute
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +64,7 @@ fun AppScaffold(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val deepLinkUrl by deepLinkUrlFlow.collectAsState()
     val hasRootBottomBar = navBackStackEntry?.destination.isRootTabRoute()
+    val isBoardHomeRoute = navBackStackEntry?.destination.isInRoute(AppRoute.RouteName.BOARD_HOME)
 
     /* ① 共有する TopAppBarState を用意 */
     val topBarState = rememberTopAppBarState()
@@ -63,10 +72,20 @@ fun AppScaffold(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    var isNavigationBottomBarHidden by remember { mutableStateOf(false) }
+    var navigationBottomBarHeightPx by remember { mutableIntStateOf(0) }
+    // 板ホーム以外のルートではナビゲーションバーを常に表示する。
+    val shouldHideNavigationBottomBar = isBoardHomeRoute && isNavigationBottomBarHidden
+    val navigationBottomBarHiddenFraction by animateFloatAsState(
+        targetValue = if (shouldHideNavigationBottomBar) 1f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "NavigationBottomBarHiddenFraction",
+    )
 
-    // 画面遷移ごとにheightOffsetをリセット
+    // 画面遷移ごとにheightOffsetと下部ナビバー非表示状態をリセット
     LaunchedEffect(navBackStackEntry?.destination?.route) {
         topBarState.heightOffset = 0f
+        isNavigationBottomBarHidden = false
     }
 
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -91,10 +110,10 @@ fun AppScaffold(
         snackbarHost = {
             SnackbarHost(
                 hostState = pendingRestoreSnackbarHostState,
-                modifier = if (hasRootBottomBar) {
+                modifier = if (hasRootBottomBar && !shouldHideNavigationBottomBar) {
                     Modifier
                 } else {
-                    // ルート下部バーがない画面ではSnackbar自身がnavigation barを避ける。
+                    // ルート下部バーが表示されていない状態ではSnackbar自身がnavigation barを避ける。
                     Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     )
@@ -102,12 +121,21 @@ fun AppScaffold(
             )
         },
         bottomBar = {
-            RenderBottomBar(
-                modifier = Modifier,
-                navController = navController,
-                navBackStackEntry = navBackStackEntry,
-                onMoreClick = { showMoreMenu = true }
-            )
+            Box(
+                modifier = Modifier
+                    .onSizeChanged { navigationBottomBarHeightPx = it.height }
+                    .graphicsLayer {
+                        translationY =
+                            navigationBottomBarHeightPx * navigationBottomBarHiddenFraction
+                    },
+            ) {
+                RenderBottomBar(
+                    modifier = Modifier,
+                    navController = navController,
+                    navBackStackEntry = navBackStackEntry,
+                    onMoreClick = { showMoreMenu = true }
+                )
+            }
         }
     ) { innerPadding ->
 
@@ -120,6 +148,8 @@ fun AppScaffold(
                 openDrawer = openDrawer,
                 tabSessionStore = tabSessionStore,
                 sharedTransitionScope = this,
+                isNavigationBottomBarHidden = shouldHideNavigationBottomBar,
+                onNavigationBottomBarHiddenChange = { isNavigationBottomBarHidden = it },
                 onExitApp = onExitApp,
             )
         }

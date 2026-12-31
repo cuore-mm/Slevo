@@ -23,6 +23,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -30,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,11 +100,23 @@ fun BoardScreen(
         derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
     }
     val layoutDirection = LocalLayoutDirection.current
+    val pullToRefreshState = rememberPullToRefreshState()
 
     PullToRefreshBox(
         modifier = modifier,
+        state = pullToRefreshState,
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
+        indicator = {
+            // AppBar の下側にインジケータが出るよう、上端パディング分だけオフセットする。
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = contentPadding.calculateTopPadding()),
+            )
+        },
     ) {
         // --- Gesture hint state ---
         var gestureHint by remember { mutableStateOf<GestureHint>(GestureHint.Hidden) }

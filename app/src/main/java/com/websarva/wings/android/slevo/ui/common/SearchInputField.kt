@@ -53,29 +53,19 @@ import com.websarva.wings.android.slevo.ui.icon.ArrowBackIosCentered
 import java.util.Locale
 
 /**
- * 検索バーの入力領域を、文字列とカーソル位置を含む入力状態で制御する。
+ * 音声認識インテントと録音権限チェックをまとめて起動するコールバックを生成する。
  *
- * 一回限りのフォーカス要求を受け取り、検索モードへ入った直後だけ入力欄へ
- * フォーカスとキーボード表示を適用する。
+ * 認識結果が空でない場合のみ [onResult] へ通知する。
  */
 @Composable
-fun SearchInputField(
-    modifier: Modifier = Modifier,
-    searchInputValue: TextFieldValue,
-    onSearchInputChange: (TextFieldValue) -> Unit,
-    onCloseSearch: () -> Unit,
-    focusRequestId: Long?,
-    onFocusRequestConsumed: (() -> Unit)?,
-    @StringRes placeholderResId: Int = R.string.search,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
+fun rememberVoiceSearchLauncher(
+    onResult: (String) -> Unit,
+): () -> Unit {
     val context = LocalContext.current
     val voicePrompt = stringResource(R.string.voice_search_prompt)
     val voicePermissionDeniedMessage = stringResource(R.string.voice_permission_denied)
     val voiceUnavailableMessage = stringResource(R.string.speech_recognition_not_available)
-    val updatedOnSearchInputChange by rememberUpdatedState(newValue = onSearchInputChange)
+    val updatedOnResult by rememberUpdatedState(newValue = onResult)
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -84,12 +74,7 @@ fun SearchInputField(
             val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             val recognized = text?.firstOrNull().orEmpty()
             if (recognized.isNotBlank()) {
-                updatedOnSearchInputChange(
-                    TextFieldValue(
-                        text = recognized,
-                        selection = TextRange(recognized.length),
-                    )
-                )
+                updatedOnResult(recognized)
             }
         }
     }
@@ -119,6 +104,49 @@ fun SearchInputField(
         } else {
             Toast.makeText(context, voicePermissionDeniedMessage, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    return {
+        if (
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            startSpeechRecognition()
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+}
+
+/**
+ * 検索バーの入力領域を、文字列とカーソル位置を含む入力状態で制御する。
+ *
+ * 一回限りのフォーカス要求を受け取り、検索モードへ入った直後だけ入力欄へ
+ * フォーカスとキーボード表示を適用する。
+ */
+@Composable
+fun SearchInputField(
+    modifier: Modifier = Modifier,
+    searchInputValue: TextFieldValue,
+    onSearchInputChange: (TextFieldValue) -> Unit,
+    onCloseSearch: () -> Unit,
+    focusRequestId: Long?,
+    onFocusRequestConsumed: (() -> Unit)?,
+    @StringRes placeholderResId: Int = R.string.search,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val updatedOnSearchInputChange by rememberUpdatedState(newValue = onSearchInputChange)
+    val launchVoiceSearch = rememberVoiceSearchLauncher { recognized ->
+        updatedOnSearchInputChange(
+            TextFieldValue(
+                text = recognized,
+                selection = TextRange(recognized.length),
+            )
+        )
     }
 
     // --- Focus ---
@@ -218,16 +246,7 @@ fun SearchInputField(
                     onClick = {
                         keyboardController?.hide()
                         focusManager.clearFocus()
-                        if (
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            startSpeechRecognition()
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
+                        launchVoiceSearch()
                     },
                 ) {
                     Icon(

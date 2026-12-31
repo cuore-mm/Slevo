@@ -1,47 +1,46 @@
 package com.websarva.wings.android.slevo.ui.board.screen
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,16 +48,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -73,18 +79,19 @@ import com.websarva.wings.android.slevo.ui.bbsroute.TabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.TabSelectionResolution
 import com.websarva.wings.android.slevo.ui.bbsroute.deriveTabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.rememberCachedTabPresentationState
-import com.websarva.wings.android.slevo.ui.board.components.BoardTabTitleCard
-import com.websarva.wings.android.slevo.ui.board.components.BoardToolBar
-import com.websarva.wings.android.slevo.ui.board.dialog.BoardToolbarOverflowMenu
+import com.websarva.wings.android.slevo.ui.board.components.BoardFloatingToolbar
+import com.websarva.wings.android.slevo.ui.board.components.BoardSearchAppBar
+import com.websarva.wings.android.slevo.ui.board.components.BoardTopBar
+import com.websarva.wings.android.slevo.ui.board.components.rememberBoardChromeScrollController
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
 import com.websarva.wings.android.slevo.ui.common.PostDialog
 import com.websarva.wings.android.slevo.ui.common.PostDialogMode
 import com.websarva.wings.android.slevo.ui.common.PostingDialog
-import com.websarva.wings.android.slevo.ui.common.SearchBottomBar
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetHost
 import com.websarva.wings.android.slevo.ui.common.interaction.CommonGestureActionHandlers
 import com.websarva.wings.android.slevo.ui.common.interaction.dispatchCommonGestureAction
 import com.websarva.wings.android.slevo.ui.common.postdialog.PostDialogAction
+import com.websarva.wings.android.slevo.ui.common.rememberVoiceSearchLauncher
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.navigation.buildImageViewerRoute
 import com.websarva.wings.android.slevo.ui.navigation.navigateToThreadScreen
@@ -94,14 +101,18 @@ import com.websarva.wings.android.slevo.ui.tabs.store.TabSessionStore
 import com.websarva.wings.android.slevo.ui.thread.dialog.ResponseWebViewDialog
 import com.websarva.wings.android.slevo.ui.thread.sheet.ThreadInfoBottomSheet
 import com.websarva.wings.android.slevo.ui.util.parseBoardUrl
-import com.websarva.wings.android.slevo.ui.util.rememberBottomBarActionVisibility
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
  * 板画面の表示とタブ解決をまとめて行う。
  *
  * URL検証に成功した場合のみタブを保存し、無効URLは保存せずに戻る。
- * 板画面固有の Scaffold とボトムバーを所有し、タブごとの Pager と画面内シートを構成する。
+ * M3E の上部 AppBar（通常／検索）・右下フローティングツールバー・下部横スワイプによるタブ切替と、
+ * スクロール連動のクローム非表示・画面内シートを構成する。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -111,16 +122,15 @@ fun BoardScaffold(
     tabSessionStore: TabSessionStore,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    navigationBottomBarPadding: Dp = 0.dp,
+    isNavigationBottomBarHidden: Boolean = false,
+    onNavigationBottomBarHiddenChange: (Boolean) -> Unit = {},
 ) {
     // --- Tab/state ---
     val routeViewModel: BoardRouteViewModel = hiltViewModel()
     val boardPresentationState by tabSessionStore.boardPresentationState.collectAsState()
-    val threadPresentationState by tabSessionStore.threadPresentationState.collectAsState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val selectedThread = (threadPresentationState.selection as? TabSelectionResolution.Selected)
-        ?.key
-        ?.let { key -> threadPresentationState.tabs.firstOrNull { it.id.value == key } }
 
     LaunchedEffect(boardRoute, boardPresentationState) {
         if (boardPresentationState.selection is TabSelectionResolution.Loading ||
@@ -136,7 +146,7 @@ fun BoardScaffold(
         val info = tabSessionStore.resolveBoardInfo(
             boardId = boardRoute.boardId,
             boardUrl = boardRoute.boardUrl,
-            boardName = boardRoute.boardName
+            boardName = boardRoute.boardName,
         )
         if (info == null) {
             // URL検証に失敗したため、タブ保存を行わずに戻る。
@@ -148,8 +158,8 @@ fun BoardScaffold(
             AppRoute.Board(
                 boardId = info.boardId,
                 boardName = info.name,
-                boardUrl = info.url
-            )
+                boardUrl = info.url,
+            ),
         )
         if (index >= 0) {
             tabSessionStore.selectBoardTab(info.url)
@@ -171,18 +181,25 @@ fun BoardScaffold(
     val selectedPage = (displayDecision as? TabDisplayDecision.Selected)?.index ?: -1
     val selectedKey = (boardPresentationState.selection as? TabSelectionResolution.Selected)?.key
 
+    DisposableEffect(Unit) {
+        onDispose {
+            // 板画面から離脱する際はナビゲーションバーを確実に表示状態へ戻す。
+            onNavigationBottomBarHiddenChange(false)
+        }
+    }
+
     if (tabs.isNotEmpty()) {
-        // --- Pager state ---
-        val pagerState = rememberPagerState(
+        // --- Pager and list states ---
+        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
             initialPage = selectedPage.takeIf { it in tabs.indices } ?: 0,
             pageCount = { tabs.size },
         )
         val pagerSnapshotRevision = remember(tabs) { Any() }
-        val actionProgressStates = remember { mutableMapOf<String, MutableState<Float>>() }
+        val listStates = remember { mutableMapOf<String, LazyListState>() }
 
         SideEffect {
             val currentKeys = tabs.map(getKey).toSet()
-            actionProgressStates.keys.retainAll(currentKeys)
+            listStates.keys.retainAll(currentKeys)
         }
 
         SyncBbsTabPager(
@@ -202,7 +219,6 @@ fun BoardScaffold(
         val tabListSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var showTabListSheet by rememberSaveable { mutableStateOf(false) }
         var showUrlDialog by rememberSaveable { mutableStateOf(false) }
-        val coroutineScopeForPager = coroutineScope
 
         // PendingMissingではsettled pageを優先し、selection keyを直接表示に使わない。
         val settledPage = pagerState.settledPage
@@ -214,20 +230,54 @@ fun BoardScaffold(
         }
         val settledUiState by routeViewModel.uiStateFor(settledTab.boardUrl).collectAsState()
         val settledTabKey = getKey(settledTab)
-        val settledProgress =
-            actionProgressStates.getOrPut(settledTabKey) { mutableFloatStateOf(1f) }
+        val settledListState = listStates.getOrPut(settledTabKey) {
+            LazyListState(
+                firstVisibleItemIndex = settledTab.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = settledTab.firstVisibleItemScrollOffset,
+            )
+        }
+        val isSettledListAtTop by remember(settledListState) {
+            derivedStateOf {
+                settledListState.firstVisibleItemIndex == 0 &&
+                    settledListState.firstVisibleItemScrollOffset == 0
+            }
+        }
+
+        // --- Chrome scroll visibility ---
+        val chromeScrollController = rememberBoardChromeScrollController(
+            enabled = !settledUiState.isSearchActive,
+            isAtTop = { isSettledListAtTop },
+        )
+        LaunchedEffect(settledTabKey) {
+            // タブ切替直後は板名が見える通常 AppBar 状態へ戻す。
+            chromeScrollController.state.reset()
+        }
+        LaunchedEffect(isSettledListAtTop) {
+            if (isSettledListAtTop) {
+                chromeScrollController.state.reset()
+            }
+        }
+        val isChromeCollapsed = !settledUiState.isSearchActive &&
+            chromeScrollController.state.isCollapsed
+        LaunchedEffect(isChromeCollapsed) {
+            onNavigationBottomBarHiddenChange(isChromeCollapsed)
+        }
+
+        // --- Bottom horizontal tab-swipe controller ---
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val rubberBandResistancePx = with(LocalDensity.current) {
+        val density = LocalDensity.current
+        val rubberBandResistancePx = with(density) {
             PAGER_RUBBER_BAND_RESISTANCE.toPx()
         }
         val pagerOverscrollEffect = remember(pagerState, rubberBandResistancePx, tabs.size) {
             PagerRubberBandOverscrollEffect(
-                scope = coroutineScopeForPager,
+                scope = coroutineScope,
                 resistanceLimitPx = rubberBandResistancePx,
             )
         }
-        LaunchedEffect(pagerOverscrollEffect, settledUiState.isTabSwipeEnabled) {
-            if (!settledUiState.isTabSwipeEnabled) {
+        val isTabSwipeActive = settledUiState.isTabSwipeEnabled && !settledUiState.isSearchActive
+        LaunchedEffect(pagerOverscrollEffect, isTabSwipeActive) {
+            if (!isTabSwipeActive) {
                 pagerOverscrollEffect.reset()
             }
         }
@@ -240,113 +290,118 @@ fun BoardScaffold(
                 pagerState
             }
         }
-        val controllerModifier = Modifier
-            .overscroll(pagerOverscrollEffect)
-            .scrollable(
-                state = controllerState,
-                orientation = Orientation.Horizontal,
-                overscrollEffect = pagerOverscrollEffect,
-                enabled = settledUiState.isTabSwipeEnabled,
-                reverseDirection = !isRtl,
-                flingBehavior = PagerDefaults.flingBehavior(state = pagerState),
-            )
+        val flingBehavior = PagerDefaults.flingBehavior(state = pagerState)
 
-        // --- Scaffold ---
-        Box(modifier = Modifier.fillMaxSize()) {
+        // --- Insets and toolbar positioning ---
+        val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val effectiveNavigationBottomBarPadding = maxOf(navigationBottomBarPadding, navBarBottomPadding)
+        val toolbarBaseBottomPadding by animateDpAsState(
+            targetValue = if (isNavigationBottomBarHidden) {
+                navBarBottomPadding
+            } else {
+                effectiveNavigationBottomBarPadding
+            },
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "BoardFloatingToolbarBottomPadding",
+        )
+        val swipeZoneBottomInsetPx = with(density) { toolbarBaseBottomPadding.toPx() }
+        val swipeZoneHeightPx = with(density) { BOARD_BOTTOM_SWIPE_ZONE_HEIGHT.toPx() }
+
+        // --- Voice search ---
+        val launchVoiceSearch = rememberVoiceSearchLauncher { recognized ->
+            routeViewModel.updateSearchInput(
+                settledTab.boardUrl,
+                TextFieldValue(
+                    text = recognized,
+                    selection = TextRange(recognized.length),
+                ),
+            )
+        }
+
+        // --- Layout ---
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .boardBottomTabSwipe(
+                    enabled = isTabSwipeActive,
+                    isRtl = isRtl,
+                    bottomInsetPx = swipeZoneBottomInsetPx,
+                    zoneHeightPx = swipeZoneHeightPx,
+                    scrollableState = controllerState,
+                    overscrollEffect = pagerOverscrollEffect,
+                    flingBehavior = flingBehavior,
+                    scope = coroutineScope,
+                ),
+        ) {
+            val listBottomPadding =
+                effectiveNavigationBottomBarPadding + BOARD_BOTTOM_SWIPE_ZONE_HEIGHT
+
             Scaffold(
-                bottomBar = {
-                    BoardRouteBottomBar(
-                        modifier = controllerModifier,
-                        isSearchMode = settledUiState.isSearchActive,
-                        onCloseSearch = { routeViewModel.setSearchMode(settledTab.boardUrl, false) },
-                        searchContent = { modifier, closeSearch ->
-                            SearchBottomBar(
-                                modifier = modifier,
-                                searchInputValue = settledUiState.searchInputValue,
-                                onSearchInputChange = {
-                                    routeViewModel.updateSearchInput(settledTab.boardUrl, it)
-                                },
-                                onCloseSearch = closeSearch,
-                                placeholderResId = R.string.search_in_board,
-                            )
-                        },
-                        defaultContent = { modifier ->
-                            val openSelectedThread: () -> Unit = {
-                                selectedThread?.let { thread ->
-                                    coroutineScope.launch {
-                                        val route = tabSessionStore.normalizeThreadRouteForNavigation(
-                                            AppRoute.Thread(
-                                                threadKey = thread.threadKey,
-                                                boardUrl = thread.boardUrl,
-                                                boardName = thread.boardName,
-                                                boardId = thread.boardId,
-                                                threadTitle = thread.title,
-                                                resCount = thread.resCount,
-                                            ),
-                                        )
-                                        val index = tabSessionStore.registerAndSelectThreadRoute(route)
-                                        if (index >= 0) navController.navigateToThreadScreen(route)
-                                    }
-                                }
-                                Unit
-                            }
-                            BoardToolBar(
-                                modifier = modifier,
-                                onSortClick = { routeViewModel.openSortBottomSheet(settledTab.boardUrl) },
-                                onPostClick = {
-                                    routeViewModel.postDialogActionsFor(settledTab.boardUrl).showDialog()
-                                },
-                                onSearchClick = {
-                                    routeViewModel.setSearchMode(settledTab.boardUrl, true)
-                                },
-                                onMoreClick = { routeViewModel.openMoreSheet(settledTab.boardUrl) },
-                                actionsProgress = if (settledUiState.isSearchActive) {
-                                    0f
-                                } else {
-                                    settledProgress.value
-                                },
-                                canOpenThread = selectedThread != null,
-                                onOpenThreadClick = openSelectedThread,
-                                titleContent = { titleModifier ->
-                                    BoardPagerTitleCards(
-                                        modifier = titleModifier,
-                                        pagerState = pagerState,
-                                        tabs = tabs,
-                                        getUiState = { tab -> routeViewModel.uiStateFor(tab.boardUrl) },
-                                        getActionProgress = { tab ->
-                                            actionProgressStates.getOrPut(tab.boardUrl) {
-                                                mutableFloatStateOf(1f)
-                                            }.value
-                                        },
-                                        overscrollOffsetPx = { pagerOverscrollEffect.offsetPx },
-                                        titleCard = { tab, uiState, actionProgress, cardModifier, openTabListSheet ->
-                                            BoardTabTitleCard(
-                                                modifier = cardModifier,
-                                                tab = tab,
-                                                uiState = uiState,
-                                                actionProgress = actionProgress,
-                                                onTitleClick = {
-                                                    openTabListSheet()
-                                                },
-                                                onTitleLongClick = { selectedTab ->
-                                                    routeViewModel.openBoardInfoSheet(selectedTab.boardUrl)
-                                                },
-                                                onBookmarkClick = { selectedTab ->
-                                                    routeViewModel.openBookmarkSheet(selectedTab.boardUrl)
-                                                },
-                                                onRefreshClick = { selectedTab ->
-                                                    routeViewModel.refreshBoard(selectedTab.boardUrl)
-                                                },
-                                            )
-                                        },
-                                        openTabListSheet = { showTabListSheet = true },
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    if (settledUiState.isSearchActive) {
+                        BoardSearchAppBar(
+                            query = settledUiState.searchQuery,
+                            onQueryChange = { newQuery ->
+                                if (newQuery != settledUiState.searchQuery) {
+                                    routeViewModel.updateSearchInput(
+                                        settledTab.boardUrl,
+                                        TextFieldValue(
+                                            text = newQuery,
+                                            selection = TextRange(newQuery.length),
+                                        ),
                                     )
-                                },
-                            )
-                        },
-                    )
+                                }
+                            },
+                            onCloseSearch = {
+                                routeViewModel.setSearchMode(settledTab.boardUrl, false)
+                            },
+                            onVoiceSearchClick = launchVoiceSearch,
+                        )
+                    } else {
+                        BoardTopBar(
+                            title = settledUiState.boardInfo.name,
+                            isScrolled = isChromeCollapsed,
+                            isLoading = settledUiState.isLoading,
+                            loadProgress = settledUiState.loadProgress,
+                            // 左上メニューボタンは後続タスクで実装予定。
+                            onMenuClick = {},
+                            onSortClick = {
+                                routeViewModel.openSortBottomSheet(settledTab.boardUrl)
+                            },
+                            onInfoClick = {
+                                routeViewModel.openBoardInfoSheet(settledTab.boardUrl)
+                            },
+                        )
+                    }
                 },
+                floatingActionButton = {
+                    // Scaffold の FAB スロットが標準 16.dp 余白を付与するため、追加分だけナビバー高を補正する。
+                    AnimatedVisibility(
+                        visible = !settledUiState.isSearchActive,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
+                            )
+                            .padding(bottom = toolbarBaseBottomPadding),
+                    ) {
+                        BoardFloatingToolbar(
+                            onRefreshClick = { routeViewModel.refreshBoard(settledTab.boardUrl) },
+                            onSearchClick = {
+                                routeViewModel.setSearchMode(settledTab.boardUrl, true)
+                            },
+                            onPostClick = {
+                                routeViewModel.postDialogActionsFor(settledTab.boardUrl)
+                                    .showDialog()
+                            },
+                        )
+                    }
+                },
+                floatingActionButtonPosition = FabPosition.End,
             ) { innerPadding ->
+                // --- Board pager ---
                 HorizontalPager(
                     modifier = Modifier
                         .fillMaxSize()
@@ -365,7 +420,7 @@ fun BoardScaffold(
                     val tab = tabs.getOrNull(page) ?: return@HorizontalPager
                     val uiState by routeViewModel.uiStateFor(tab.boardUrl).collectAsState()
                     val tabKey = getKey(tab)
-                    val listState = remember(tabKey) {
+                    val listState = listStates.getOrPut(tabKey) {
                         LazyListState(
                             firstVisibleItemIndex = tab.firstVisibleItemIndex,
                             firstVisibleItemScrollOffset = tab.firstVisibleItemScrollOffset,
@@ -382,15 +437,15 @@ fun BoardScaffold(
                         },
                     )
 
-                    val actionProgressState =
-                        actionProgressStates.getOrPut(tabKey) { mutableFloatStateOf(1f) }
-                    val actionVisibility = rememberBottomBarActionVisibility(
-                        progress = actionProgressState,
-                        scrollEnabled = true,
-                    )
                     val contentModifier = Modifier
                         .fillMaxSize()
-                        .nestedScroll(actionVisibility.nestedScrollConnection)
+                        .then(
+                            if (isActive) {
+                                Modifier.nestedScroll(chromeScrollController.nestedScrollConnection)
+                            } else {
+                                Modifier
+                            },
+                        )
 
                     // --- Board content ---
                     Box(
@@ -418,7 +473,10 @@ fun BoardScaffold(
                         }
                         BoardScreen(
                             modifier = contentModifier,
-                            contentPadding = innerPadding,
+                            contentPadding = PaddingValues(
+                                top = innerPadding.calculateTopPadding(),
+                                bottom = listBottomPadding,
+                            ),
                             threads = uiState.threads ?: emptyList(),
                             onClick = { threadInfo ->
                                 coroutineScope.launch {
@@ -429,8 +487,8 @@ fun BoardScaffold(
                                             boardName = uiState.boardInfo.name,
                                             boardId = uiState.boardInfo.boardId,
                                             threadTitle = threadInfo.title,
-                                            resCount = threadInfo.resCount
-                                        )
+                                            resCount = threadInfo.resCount,
+                                        ),
                                     )
                                     val index = tabSessionStore.registerAndSelectThreadRoute(route)
                                     if (index >= 0) navController.navigateToThreadScreen(route)
@@ -449,20 +507,31 @@ fun BoardScaffold(
                                     handlers = CommonGestureActionHandlers(
                                         onRefresh = { routeViewModel.refreshBoard(tab.boardUrl) },
                                         onPostOrCreateThread = {
-                                            routeViewModel.postDialogActionsFor(tab.boardUrl).showDialog()
+                                            routeViewModel.postDialogActionsFor(tab.boardUrl)
+                                                .showDialog()
                                         },
-                                        onSearch = { routeViewModel.setSearchMode(tab.boardUrl, true) },
+                                        onSearch = {
+                                            routeViewModel.setSearchMode(tab.boardUrl, true)
+                                        },
                                         onOpenTabList = { showTabListSheet = true },
-                                        onOpenBookmarkList = { navController.navigate(AppRoute.BookmarkList) },
-                                        onOpenBoardList = { navController.navigate(AppRoute.ServiceList) },
-                                        onOpenHistory = { navController.navigate(AppRoute.HistoryList) },
+                                        onOpenBookmarkList = {
+                                            navController.navigate(AppRoute.BookmarkList)
+                                        },
+                                        onOpenBoardList = {
+                                            navController.navigate(AppRoute.ServiceList)
+                                        },
+                                        onOpenHistory = {
+                                            navController.navigate(AppRoute.HistoryList)
+                                        },
                                         onOpenNewTab = { showUrlDialog = true },
-                                        // タブ切替は下部コントローラーへ集約し、本文の横ジェスチャーでは変更しない。
+                                        // タブ切替は下部横スワイプ帯へ集約し、本文の横ジェスチャーでは変更しない。
                                         onSwitchToNextTab = {},
                                         onSwitchToPreviousTab = {},
                                         onCloseTab = {
                                             if (uiState.boardInfo.url.isNotBlank()) {
-                                                tabSessionStore.closeBoardTabByUrl(uiState.boardInfo.url)
+                                                tabSessionStore.closeBoardTabByUrl(
+                                                    uiState.boardInfo.url,
+                                                )
                                             }
                                         },
                                     ),
@@ -500,7 +569,6 @@ fun BoardScaffold(
             }
 
             // --- Overlays ---
-            BoardStatusBarProtection()
             BookmarkSheetHost(
                 sheetState = bookmarkSheetState,
                 holder = routeViewModel.bookmarkSheetHolderFor(settledTab.boardUrl),
@@ -522,28 +590,6 @@ fun BoardScaffold(
                     isSortAscending = settledUiState.isSortAscending,
                     onSortKeySelected = { routeViewModel.setSortKey(settledTab.boardUrl, it) },
                     onToggleSortOrder = { routeViewModel.toggleSortOrder(settledTab.boardUrl) },
-                )
-            }
-
-            if (settledUiState.showMoreSheet) {
-                BoardToolbarOverflowMenu(
-                    onDismissRequest = { routeViewModel.closeMoreSheet(settledTab.boardUrl) },
-                    onBookmarkClick = {
-                        routeViewModel.closeMoreSheet(settledTab.boardUrl)
-                        navController.navigate(AppRoute.BookmarkList)
-                    },
-                    onBoardListClick = {
-                        routeViewModel.closeMoreSheet(settledTab.boardUrl)
-                        navController.navigate(AppRoute.ServiceList)
-                    },
-                    onHistoryClick = {
-                        routeViewModel.closeMoreSheet(settledTab.boardUrl)
-                        navController.navigate(AppRoute.HistoryList)
-                    },
-                    onSettingsClick = {
-                        routeViewModel.closeMoreSheet(settledTab.boardUrl)
-                        navController.navigate(AppRoute.SettingsHome)
-                    },
                 )
             }
 
@@ -614,7 +660,7 @@ fun BoardScaffold(
                     },
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
-                    mode = PostDialogMode.NewThread
+                    mode = PostDialogMode.NewThread,
                 )
             }
 
@@ -639,7 +685,7 @@ fun BoardScaffold(
                             }
                         },
                         title = "書き込み確認",
-                        confirmButtonText = "書き込む"
+                        confirmButtonText = "書き込む",
                     )
                 }
             }
@@ -651,7 +697,7 @@ fun BoardScaffold(
                         routeViewModel.postDialogActionsFor(settledTab.boardUrl).hideErrorWebView()
                     },
                     title = "応答結果",
-                    onConfirm = null
+                    onConfirm = null,
                 )
             }
 
@@ -679,110 +725,138 @@ fun BoardScaffold(
                 )
             }
         }
-    } else if (displayDecision is TabDisplayDecision.Loading) {
-        // 初回 canonical snapshot 前だけローディング表示を出す。
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = androidx.compose.ui.Alignment.Center,
-        ) {
-            androidx.compose.material3.CircularProgressIndicator()
-        }
-    } else {
-        // Empty は onEmptyTabs の navigation に委譲し、tab content は構成しない。
-        Box(modifier = Modifier.fillMaxSize())
     }
 }
 
 /**
- * ルート下部バーの占有領域を避けつつ板画面を配置する。
+ * 画面下部の横スワイプ帯で開始された水平ドラッグだけを拾って板タブ Pager を操作する。
  *
- * 板画面のボトムバーが navigation bar インセットを二重に受けないよう、
- * ルート下部バー分の領域を消費してから内容を描画する。
+ * タップや縦スクロールは消費せず子要素（スレッド一覧やツールバーボタン）へ通し、
+ * 帯エリア内で横移動が touchSlop を先に超えた場合のみ Pager とラバーバンド効果へ委譲する。
  */
-@Composable
-internal fun BoardRouteChromeContainer(
-    appChromePadding: PaddingValues,
-    content: @Composable () -> Unit,
+private fun Modifier.boardBottomTabSwipe(
+    enabled: Boolean,
+    isRtl: Boolean,
+    bottomInsetPx: Float,
+    zoneHeightPx: Float,
+    scrollableState: ScrollableState,
+    overscrollEffect: PagerRubberBandOverscrollEffect,
+    flingBehavior: FlingBehavior,
+    scope: CoroutineScope,
+): Modifier = pointerInput(
+    enabled,
+    isRtl,
+    bottomInsetPx,
+    zoneHeightPx,
+    scrollableState,
+    overscrollEffect,
+    flingBehavior,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(appChromePadding)
-            .consumeWindowInsets(appChromePadding),
-    ) {
-        content()
+    if (!enabled) {
+        return@pointerInput
     }
-}
+    val touchSlop = viewConfiguration.touchSlop
+    val directionSign = if (isRtl) 1f else -1f
 
-/**
- * 検索中と通常時の板画面下部コントローラーを切り替える。
- *
- * 受け取った modifier は通常表示と検索表示の両方へ適用し、外部 Pager のドラッグ領域を維持する。
- */
-@OptIn(ExperimentalAnimationApi::class)
-@Composable
-private fun BoardRouteBottomBar(
-    modifier: Modifier = Modifier,
-    isSearchMode: Boolean,
-    onCloseSearch: () -> Unit,
-    searchContent: @Composable (modifier: Modifier, closeSearch: () -> Unit) -> Unit,
-    defaultContent: @Composable (modifier: Modifier) -> Unit,
-) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    // Material 3 の BottomAppBar が navigation bar Insets を所有し、検索時だけ IME を追加する。
-    val searchModifier = Modifier.imePadding()
-    val defaultModifier = Modifier
+    awaitEachGesture {
+        // --- Hit zone check ---
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val zoneBottomPx = size.height - bottomInsetPx
+        val zoneTopPx = zoneBottomPx - zoneHeightPx
+        if (down.position.y !in zoneTopPx..zoneBottomPx) {
+            return@awaitEachGesture
+        }
 
-    val closeSearch: () -> Unit = {
-        keyboardController?.hide()
-        focusManager.clearFocus()
-        onCloseSearch()
-    }
+        // --- Direction lock ---
+        val velocityTracker = VelocityTracker().apply {
+            addPosition(down.uptimeMillis, down.position)
+        }
+        var totalDx = 0f
+        var totalDy = 0f
+        var isHorizontalDrag = false
+        var activePointerId = down.id
 
-    BackHandler(enabled = isSearchMode) {
-        closeSearch()
-    }
+        while (!isHorizontalDrag) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == activePointerId }
+                ?: event.changes.firstOrNull { it.pressed }
+                ?: return@awaitEachGesture
+            activePointerId = change.id
+            if (!change.pressed) {
+                // touchSlop 未満で指が離れたため、タップとして子要素へそのまま通す。
+                return@awaitEachGesture
+            }
+            val delta = change.positionChange()
+            totalDx += delta.x
+            totalDy += delta.y
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
 
-    AnimatedContent(
-        modifier = modifier,
-        targetState = isSearchMode,
-        transitionSpec = {
-            slideInVertically { it } + fadeIn() togetherWith
-                    slideOutVertically { it } + fadeOut()
-        },
-        label = "BoardBottomBarAnimation",
-    ) { searchMode ->
-        if (searchMode) {
-            searchContent(searchModifier, closeSearch)
-        } else {
-            defaultContent(defaultModifier)
+            if (abs(totalDy) > touchSlop && abs(totalDy) > abs(totalDx)) {
+                // 縦スクロール優先のため、横スワイプ判定を終了して LazyColumn へ委譲する。
+                return@awaitEachGesture
+            }
+            if (abs(totalDx) > touchSlop && abs(totalDx) > abs(totalDy)) {
+                isHorizontalDrag = true
+                change.consume()
+            }
+        }
+
+        // --- Horizontal pager drag & fling ---
+        val dragDeltaChannel = Channel<Float>(Channel.UNLIMITED).apply {
+            trySend(totalDx)
+        }
+        val dragJob = scope.launch {
+            try {
+                scrollableState.scroll(MutatePriority.UserInput) {
+                    for (dx in dragDeltaChannel) {
+                        overscrollEffect.applyToScroll(
+                            delta = Offset(dx, 0f),
+                            source = NestedScrollSource.UserInput,
+                        ) { scrollDelta ->
+                            val consumed = scrollBy(scrollDelta.x * directionSign)
+                            Offset(consumed * directionSign, 0f)
+                        }
+                    }
+                }
+            } catch (_: CancellationException) {
+                // ドラッグ中断時は後続の復帰処理へ進める。
+            }
+        }
+
+        try {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == activePointerId }
+                    ?: break
+                if (!change.pressed) {
+                    change.consume()
+                    break
+                }
+                val delta = change.positionChange()
+                if (delta.x != 0f) {
+                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                    dragDeltaChannel.trySend(delta.x)
+                    change.consume()
+                }
+            }
+        } finally {
+            dragDeltaChannel.close()
+            val velocityX = velocityTracker.calculateVelocity().x
+            scope.launch {
+                dragJob.join()
+                overscrollEffect.applyToFling(Velocity(velocityX, 0f)) { remaining ->
+                    var remainingScrollVelocity = remaining.x * directionSign
+                    scrollableState.scroll(MutatePriority.UserInput) {
+                        with(flingBehavior) {
+                            remainingScrollVelocity = performFling(remainingScrollVelocity)
+                        }
+                    }
+                    Velocity(remainingScrollVelocity * directionSign, 0f)
+                }
+            }
         }
     }
 }
 
-/**
- * 板画面のステータスバー領域に半透明の視認性保護背景を描画する。
- *
- * 背景とコンテンツの edge-to-edge 描画は維持し、ステータスバーのアイコンと時刻だけを
- * テーマ連動の surface 色で読みやすくする。
- */
-@Composable
-private fun BoardStatusBarProtection() {
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsTopHeight(WindowInsets.statusBars)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        surfaceColor.copy(alpha = 0.92f),
-                        surfaceColor.copy(alpha = 0.76f),
-                    )
-                )
-            )
-    )
-}
-
+private val BOARD_BOTTOM_SWIPE_ZONE_HEIGHT = 88.dp
 private val PAGER_RUBBER_BAND_RESISTANCE = 64.dp
