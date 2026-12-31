@@ -86,12 +86,14 @@ import com.websarva.wings.android.slevo.ui.bbsroute.TabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.TabSelectionResolution
 import com.websarva.wings.android.slevo.ui.bbsroute.deriveTabDisplayDecision
 import com.websarva.wings.android.slevo.ui.bbsroute.rememberCachedTabPresentationState
+import com.websarva.wings.android.slevo.ui.board.components.BOARD_TOP_BAR_COLLAPSE_SCROLL_THRESHOLD
 import com.websarva.wings.android.slevo.ui.board.components.BOARD_TOP_BAR_EXPANDED_HEIGHT
 import com.websarva.wings.android.slevo.ui.board.components.BoardFloatingToolbar
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchOverlay
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchResultContainer
 import com.websarva.wings.android.slevo.ui.board.components.BoardTopBar
 import com.websarva.wings.android.slevo.ui.board.components.rememberBoardChromeScrollController
+import com.websarva.wings.android.slevo.ui.board.components.shouldCollapseBoardTopBar
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
 import com.websarva.wings.android.slevo.ui.common.PostDialog
 import com.websarva.wings.android.slevo.ui.common.PostDialogMode
@@ -285,21 +287,30 @@ fun BoardScaffold(
                 }
         }
 
+        val density = LocalDensity.current
+        val topBarCollapseThresholdPx = with(density) {
+            BOARD_TOP_BAR_COLLAPSE_SCROLL_THRESHOLD.roundToPx()
+        }
+        val isTopBarCollapsed by remember(settledListState, topBarCollapseThresholdPx) {
+            derivedStateOf {
+                shouldCollapseBoardTopBar(
+                    firstVisibleItemIndex = settledListState.firstVisibleItemIndex,
+                    firstVisibleItemScrollOffset = settledListState.firstVisibleItemScrollOffset,
+                    thresholdPx = topBarCollapseThresholdPx,
+                )
+            }
+        }
+
         val chromeScrollController = rememberBoardChromeScrollController(
             enabled = !settledUiState.isSearchActive && searchBarState.currentValue == SearchBarValue.Collapsed,
             isAtTop = { isSettledListAtTop },
         )
-        LaunchedEffect(settledTabKey) {
-            // タブ切替直後は板名が見える通常 AppBar 状態へ戻す。
-            chromeScrollController.state.reset()
-        }
-        LaunchedEffect(isSettledListAtTop) {
+        LaunchedEffect(settledTabKey, isSettledListAtTop) {
             if (isSettledListAtTop) {
                 chromeScrollController.state.reset()
             }
         }
         val isChromeCollapsed = chromeScrollController.state.isCollapsed
-        val isTopBarCollapsed = chromeScrollController.state.isTopBarCollapsed
         val isSearchOverlayOpen = searchBarState.currentValue == SearchBarValue.Expanded
         LaunchedEffect(isChromeCollapsed) {
             onNavigationBottomBarHiddenChange(isChromeCollapsed)
@@ -307,7 +318,6 @@ fun BoardScaffold(
 
         // --- Bottom horizontal tab-swipe controller ---
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val density = LocalDensity.current
         val rubberBandResistancePx = with(density) {
             PAGER_RUBBER_BAND_RESISTANCE.toPx()
         }

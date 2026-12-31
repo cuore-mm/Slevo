@@ -89,12 +89,10 @@ import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * 板画面のスクロール方向に応じて App Bar 合体・透明化およびルート下部ナビバー非表示の
- * 状態遷移を管理する。
+ * 板画面のスクロール方向に応じてルート下部ナビバー非表示の状態遷移を管理する。
  *
- * 下方向スクロールが [collapseThresholdPx] を超えると隠蔽状態へ遷移する。
- * 下部ナビバー（[isCollapsed]）は上方向スクロールが [expandThresholdPx] を超えるか先頭へ戻ると復帰し、
- * トップバー（[isTopBarCollapsed]）は途中での上スクロールでは戻らず、リスト先頭へ戻ったときのみ復帰する。
+ * 下方向スクロールが [collapseThresholdPx] を超えると隠蔽状態へ遷移し、
+ * 上方向スクロールが [expandThresholdPx] を超えるか先頭へ戻ると通常表示へ復帰する。
  */
 @Stable
 class BoardChromeScrollState(
@@ -104,10 +102,6 @@ class BoardChromeScrollState(
 ) {
     /** ルート下部ナビバー非表示が有効かどうか。 */
     var isCollapsed: Boolean by mutableStateOf(initialCollapsed)
-        private set
-
-    /** App Bar 1段合体・透明化が有効かどうか。 */
-    var isTopBarCollapsed: Boolean by mutableStateOf(initialCollapsed)
         private set
 
     private var downwardAccumulatedPx: Float = 0f
@@ -132,12 +126,11 @@ class BoardChromeScrollState(
                 downwardAccumulatedPx += -deltaY
                 if (downwardAccumulatedPx >= collapseThresholdPx) {
                     isCollapsed = true
-                    isTopBarCollapsed = true
                 }
             }
 
             deltaY > 0f -> {
-                // 途中の上方向スクロールでは下部ナビバーのみ復帰させ、トップバーは1段合体を維持する。
+                // わずかな上方向スクロールで下部ナビバーを復帰させる。
                 downwardAccumulatedPx = 0f
                 upwardAccumulatedPx += deltaY
                 if (upwardAccumulatedPx >= expandThresholdPx) {
@@ -150,11 +143,26 @@ class BoardChromeScrollState(
     /** 蓄積量を含めて通常表示状態へ戻す。 */
     fun reset() {
         isCollapsed = false
-        isTopBarCollapsed = false
         downwardAccumulatedPx = 0f
         upwardAccumulatedPx = 0f
     }
 }
+
+/**
+ * スレッド一覧のスクロール位置から板トップバーを 1 段合体状態にすべきかを判定する。
+ *
+ * 先頭要素かつオフセットが [thresholdPx] 未満のときのみ 2 段展開し、それ以外は 1 段合体とする。
+ */
+internal fun shouldCollapseBoardTopBar(
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+    thresholdPx: Int,
+): Boolean {
+    return firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset >= thresholdPx
+}
+
+/** 板トップバーを 2 段展開から 1 段合体へ切り替える先頭からのスクロール距離。 */
+val BOARD_TOP_BAR_COLLAPSE_SCROLL_THRESHOLD: Dp = 24.dp
 
 /**
  * [BoardChromeScrollState] と `NestedScrollConnection` を束ねるコントローラ。
