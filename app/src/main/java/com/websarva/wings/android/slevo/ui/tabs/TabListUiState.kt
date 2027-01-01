@@ -6,6 +6,7 @@ import com.websarva.wings.android.slevo.data.model.TabPage
 import com.websarva.wings.android.slevo.data.model.ThreadId
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetUiState
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkStatusState
+import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressMenuMode
 import com.websarva.wings.android.slevo.ui.tabs.model.BoardTabInfo
 import com.websarva.wings.android.slevo.ui.tabs.model.ThreadTabInfo
 
@@ -64,11 +65,6 @@ data class TabListUiState(
 }
 
 /**
- * 長押しタブメニューの表示段階を表す。
- * Preview は pointer sequence 継続中の非操作表示、Open は指を離した後の操作可能表示である。
+ * 長押しタブメニューの表示段階を表す型エイリアス。実体は共通の [LongPressMenuMode]。
  */
-enum class TabActionMenuMode {
-    None,
-    Preview,
-    Open,
-}
+typealias TabActionMenuMode = LongPressMenuMode

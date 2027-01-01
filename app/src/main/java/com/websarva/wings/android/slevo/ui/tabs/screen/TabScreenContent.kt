@@ -1,20 +1,13 @@
 package com.websarva.wings.android.slevo.ui.tabs.screen
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -34,16 +27,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.websarva.wings.android.slevo.R
@@ -53,6 +39,8 @@ import com.websarva.wings.android.slevo.data.model.ThreadInfo
 import com.websarva.wings.android.slevo.data.util.ThreadInfoDerivedCalculator
 import com.websarva.wings.android.slevo.ui.board.screen.BoardInfoBottomSheet
 import com.websarva.wings.android.slevo.ui.common.bookmark.BookmarkSheetHost
+import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressMenuMode
+import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressReorderOverlay
 import com.websarva.wings.android.slevo.ui.navigation.AppRoute
 import com.websarva.wings.android.slevo.ui.navigation.showBoardScreenForTabSelection
 import com.websarva.wings.android.slevo.ui.navigation.showThreadScreenForTabSelection
@@ -60,6 +48,7 @@ import com.websarva.wings.android.slevo.ui.tabs.TabListUiState
 import com.websarva.wings.android.slevo.ui.tabs.TabListViewModel
 import com.websarva.wings.android.slevo.ui.tabs.UrlOpenResult
 import com.websarva.wings.android.slevo.ui.tabs.component.AnchoredTabActionMenu
+import com.websarva.wings.android.slevo.ui.tabs.component.TabActionMenuItems
 import com.websarva.wings.android.slevo.ui.tabs.component.TabHeaderTrailingContent
 import com.websarva.wings.android.slevo.ui.tabs.component.TabListBottomControls
 import com.websarva.wings.android.slevo.ui.tabs.component.TabListLayoutDefaults
@@ -81,7 +70,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * タブ一覧とURL入力ダイアログを統合した画面を提供する。
@@ -625,10 +613,27 @@ private fun TabDetailBottomSheets(
 }
 
 /**
+ * 長押しオーバーレイ層で表示する選択中タブ種別を表す。
+ */
+private sealed interface LongPressTabSelection {
+    val isPinned: Boolean
+
+    /** 選択中の板タブ。 */
+    data class Board(val tab: BoardTabInfo) : LongPressTabSelection {
+        override val isPinned: Boolean get() = tab.isPinned
+    }
+
+    /** 選択中のスレッドタブ。 */
+    data class Thread(val tab: ThreadTabInfo) : LongPressTabSelection {
+        override val isPinned: Boolean get() = tab.isPinned
+    }
+}
+
+/**
  * 長押し選択中の overlay レイヤーをまとめる Composable。
  *
- * dim overlay、floating card（enter アニメーション付き）、
- * アクションメニュー、BackHandler を一箇所に集約する。
+ * 共通の [LongPressReorderOverlay] を利用し、選択中の板/スレタブの
+ * 浮き上がりプレビューとアクションメニューを表示する。
  */
 @Composable
 private fun TabLongPressOverlayLayer(
@@ -643,143 +648,46 @@ private fun TabLongPressOverlayLayer(
     isBackHandlerEnabled: Boolean,
     previewOffset: Offset,
 ) {
-    // --- Floating card animation state (Compose-local) ---
-    val floatingScale = remember { Animatable(1f) }
-
-    LaunchedEffect(uiState.isInLongPressSelectionMode) {
-        if (uiState.isInLongPressSelectionMode) {
-            floatingScale.snapTo(1f)
-            floatingScale.animateTo(
-                targetValue = 1.04f,
-                animationSpec = tween(durationMillis = 220),
-            )
-        } else {
-            floatingScale.snapTo(1f)
-        }
+    val selectedTab: LongPressTabSelection? = when {
+        uiState.selectedBoardTab != null -> LongPressTabSelection.Board(uiState.selectedBoardTab)
+        uiState.selectedThreadTab != null -> LongPressTabSelection.Thread(uiState.selectedThreadTab)
+        else -> null
+    }
+    val menuMode = if (selectedTab != null && uiState.tabActionMenuMode == LongPressMenuMode.None) {
+        LongPressMenuMode.Open
+    } else {
+        uiState.tabActionMenuMode
     }
 
-    val boxWindowOffset = remember { mutableStateOf(IntOffset.Zero) }
-    val boundsForFloating = uiState.selectedTabBounds
-    val hasFloatingBounds = boundsForFloating != null
-    val previewOffsetInPixels = IntOffset(
-        previewOffset.x.roundToInt(),
-        previewOffset.y.roundToInt(),
+    LongPressReorderOverlay(
+        selectedItem = selectedTab,
+        anchorBoundsInWindow = uiState.selectedTabBounds,
+        menuMode = menuMode,
+        previewOffset = previewOffset,
+        onDismiss = onCancelSelection,
+        hazeState = null,
+        isBackHandlerEnabled = isBackHandlerEnabled,
+        floatingItemContent = { selection ->
+            when (selection) {
+                is LongPressTabSelection.Board -> BoardTabFloatingCard(tab = selection.tab)
+                is LongPressTabSelection.Thread -> ThreadTabFloatingCard(
+                    tab = selection.tab,
+                    newResCount = newResCounts[selection.tab.id.value] ?: selection.tab.newResCount,
+                )
+            }
+        },
+        menuContent = { selection ->
+            TabActionMenuItems(
+                expanded = uiState.isInLongPressSelectionMode,
+                isPinned = selection.isPinned,
+                interactive = menuMode == LongPressMenuMode.Open,
+                onDetailClick = onDetailClick,
+                onPinClick = onPinClick,
+                onCloseClick = onCloseClick,
+                onSelectClick = onSelectClick,
+            )
+        },
     )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { coordinates ->
-                val pos = coordinates.positionInWindow()
-                boxWindowOffset.value = IntOffset(pos.x.toInt(), pos.y.toInt())
-            }
-    ) {
-        // --- Long-press dim overlay ---
-        val showDimOverlay = uiState.isInLongPressSelectionMode
-        val dimAlpha by animateFloatAsState(
-            targetValue = if (uiState.isInLongPressSelectionMode) 0.30f else 0f,
-            animationSpec = tween(durationMillis = 200),
-            label = "dimOverlayAlpha",
-        )
-
-        if (showDimOverlay || dimAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = dimAlpha))
-                    .clickable(
-                        enabled = uiState.isInLongPressSelectionMode &&
-                            uiState.tabActionMenuMode == com.websarva.wings.android.slevo.ui.tabs.TabActionMenuMode.Open
-                    ) {
-                        onCancelSelection()
-                    }
-            )
-        }
-
-        // --- Selected tab floating card (overlay layer) ---
-        val density = LocalDensity.current
-        val boardTabForFloating = if (hasFloatingBounds) uiState.selectedBoardTab else null
-        val threadTabForFloating = if (hasFloatingBounds) uiState.selectedThreadTab else null
-
-        boardTabForFloating?.let { tab ->
-            boundsForFloating?.let { bounds ->
-                val localLeft = bounds.left - boxWindowOffset.value.x
-                val localTop = bounds.top - boxWindowOffset.value.y
-                val cardWidthPx = bounds.right - bounds.left
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { cardWidthPx.toDp() })
-                        .offset {
-                            IntOffset(
-                                localLeft + previewOffsetInPixels.x,
-                                localTop + previewOffsetInPixels.y,
-                            )
-                        }
-                        .graphicsLayer {
-                            scaleX = floatingScale.value
-                            scaleY = floatingScale.value
-                            transformOrigin = TransformOrigin.Center
-                        }
-                        .clickable { /* 選択タブのタップは選択解除しない */ }
-                ) {
-                    BoardTabFloatingCard(tab = tab)
-                }
-            }
-        }
-        threadTabForFloating?.let { tab ->
-            boundsForFloating?.let { bounds ->
-                val localLeft = bounds.left - boxWindowOffset.value.x
-                val localTop = bounds.top - boxWindowOffset.value.y
-                val cardWidthPx = bounds.right - bounds.left
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { cardWidthPx.toDp() })
-                        .offset {
-                            IntOffset(
-                                localLeft + previewOffsetInPixels.x,
-                                localTop + previewOffsetInPixels.y,
-                            )
-                        }
-                        .graphicsLayer {
-                            scaleX = floatingScale.value
-                            scaleY = floatingScale.value
-                            transformOrigin = TransformOrigin.Center
-                        }
-                        .clickable { /* 選択タブのタップは選択解除しない */ }
-                ) {
-                    ThreadTabFloatingCard(
-                        tab = tab,
-                        newResCount = newResCounts[tab.id.value] ?: tab.newResCount,
-                    )
-                }
-            }
-        }
-
-        // --- Anchored tab action menu ---
-        AnchoredTabActionMenu(
-            expanded = uiState.isInLongPressSelectionMode,
-            anchorBoundsInWindow = uiState.selectedTabBounds,
-            hazeState = null,
-            isPinned = uiState.selectedBoardTab?.isPinned
-                ?: uiState.selectedThreadTab?.isPinned
-                ?: false,
-            interactive = uiState.tabActionMenuMode == com.websarva.wings.android.slevo.ui.tabs.TabActionMenuMode.Open,
-            onDismissRequest = onCancelSelection,
-            onDetailClick = onDetailClick,
-            onPinClick = onPinClick,
-            onCloseClick = onCloseClick,
-            onSelectClick = onSelectClick,
-        )
-    }
-
-    // --- Back handler for selection mode ---
-    if (
-        uiState.isInLongPressSelectionMode &&
-        uiState.tabActionMenuMode == com.websarva.wings.android.slevo.ui.tabs.TabActionMenuMode.Open &&
-        isBackHandlerEnabled
-    ) {
-        BackHandler { onCancelSelection() }
-    }
 }
 
 /**

@@ -54,11 +54,6 @@ fun AnchoredTabActionMenu(
     onCloseClick: () -> Unit,
     onSelectClick: () -> Unit = {},
 ) {
-    val iconSize = 20.dp
-
-    val errorColor = MaterialTheme.colorScheme.error
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-
     AnchoredOverlayMenu(
         expanded = expanded,
         anchorBoundsInWindow = anchorBoundsInWindow,
@@ -71,77 +66,107 @@ fun AnchoredTabActionMenu(
         dismissOnClickOutside = interactive,
         onDismissRequest = onDismissRequest,
     ) {
-        // 退出中は表示を維持し、新しいexpandedセッション開始時に最新状態へ同期する。
-        var displayedIsPinned by remember { mutableStateOf(isPinned) }
-        LaunchedEffect(expanded) {
-            if (expanded) {
-                displayedIsPinned = isPinned
-            }
-        }
-        AnchoredOverlayMenuItem(
-            text = stringResource(R.string.tab_action_detail),
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = onSurfaceColor,
-                    modifier = Modifier.size(iconSize),
-                )
-            },
-            enabled = interactive,
-            onClick = onDetailClick,
-        )
-        AnchoredOverlayMenuItem(
-            text = stringResource(
-                if (displayedIsPinned) R.string.tab_action_unpin else R.string.tab_action_pin
-            ),
-            leadingIcon = {
-                if (displayedIsPinned) {
-                    PushPinOffIcon(
-                        tint = onSurfaceColor,
-                        modifier = Modifier.size(iconSize),
-                        backgroundColor = MaterialTheme.colorScheme.surfaceBright,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.PushPin,
-                        contentDescription = null,
-                        tint = onSurfaceColor,
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            },
-            enabled = interactive,
-            onClick = onPinClick,
-        )
-        AnchoredOverlayMenuItem(
-            text = stringResource(R.string.tab_action_select),
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = onSurfaceColor,
-                    modifier = Modifier.size(iconSize),
-                )
-            },
-            enabled = interactive,
-            onClick = onSelectClick,
-        )
-        AnchoredOverlayMenuItem(
-            text = stringResource(R.string.tab_action_close),
-            textColor = errorColor,
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = null,
-                    tint = errorColor,
-                    modifier = Modifier.size(iconSize),
-                )
-            },
-            enabled = interactive,
-            onClick = onCloseClick,
+        TabActionMenuItems(
+            expanded = expanded,
+            isPinned = isPinned,
+            interactive = interactive,
+            onDetailClick = onDetailClick,
+            onPinClick = onPinClick,
+            onCloseClick = onCloseClick,
+            onSelectClick = onSelectClick,
         )
     }
+}
+
+/**
+ * 単一タブ用のアンカードメニュー項目群（「詳細」「固定切替」「選択」「閉じる」）を描画する。
+ *
+ * [AnchoredTabActionMenu] および汎用の `LongPressReorderOverlay` から共通利用する。
+ */
+@Composable
+fun TabActionMenuItems(
+    expanded: Boolean,
+    isPinned: Boolean,
+    interactive: Boolean = true,
+    onDetailClick: () -> Unit,
+    onPinClick: () -> Unit,
+    onCloseClick: () -> Unit,
+    onSelectClick: () -> Unit = {},
+) {
+    val iconSize = 20.dp
+    val errorColor = MaterialTheme.colorScheme.error
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+
+    // 退出中は表示を維持し、新しいexpandedセッション開始時に最新状態へ同期する。
+    var displayedIsPinned by remember { mutableStateOf(isPinned) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            displayedIsPinned = isPinned
+        }
+    }
+    AnchoredOverlayMenuItem(
+        text = stringResource(R.string.tab_action_detail),
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = onSurfaceColor,
+                modifier = Modifier.size(iconSize),
+            )
+        },
+        enabled = interactive,
+        onClick = onDetailClick,
+    )
+    AnchoredOverlayMenuItem(
+        text = stringResource(
+            if (displayedIsPinned) R.string.tab_action_unpin else R.string.tab_action_pin
+        ),
+        leadingIcon = {
+            if (displayedIsPinned) {
+                PushPinOffIcon(
+                    tint = onSurfaceColor,
+                    modifier = Modifier.size(iconSize),
+                    backgroundColor = MaterialTheme.colorScheme.surfaceBright,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = onSurfaceColor,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        },
+        enabled = interactive,
+        onClick = onPinClick,
+    )
+    AnchoredOverlayMenuItem(
+        text = stringResource(R.string.tab_action_select),
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = onSurfaceColor,
+                modifier = Modifier.size(iconSize),
+            )
+        },
+        enabled = interactive,
+        onClick = onSelectClick,
+    )
+    AnchoredOverlayMenuItem(
+        text = stringResource(R.string.tab_action_close),
+        textColor = errorColor,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = null,
+                tint = errorColor,
+                modifier = Modifier.size(iconSize),
+            )
+        },
+        enabled = interactive,
+        onClick = onCloseClick,
+    )
 }
 
 /**

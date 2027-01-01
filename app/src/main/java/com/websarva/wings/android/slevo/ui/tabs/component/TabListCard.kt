@@ -2,9 +2,7 @@ package com.websarva.wings.android.slevo.ui.tabs.component
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -86,7 +84,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.R
-import kotlinx.coroutines.CoroutineStart
+import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressDragGestureDetector
+import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressReorderDefaults
+import com.websarva.wings.android.slevo.ui.common.reorderable.rememberLongPressDragHandoffState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -122,8 +122,6 @@ private enum class DragMode {
     HorizontalSwipe,
     VerticalScroll,
 }
-
-private const val DRAGGING_CARD_ALPHA = 0.80f
 
 /** タブカード内部で共有するレイアウト寸法を提供する。 */
 private object TabListCardDefaults {
@@ -195,13 +193,19 @@ internal fun TabListCard(
     // 長押し選択中とドラッグ中は拡大状態を維持し、操作終了時に元サイズへ縮小復帰する。
     val isScaled = isHiddenForSelection || isDragging
     val selectionScale by animateFloatAsState(
-        targetValue = if (isScaled) 1.04f else 1f,
-        animationSpec = tween(durationMillis = if (isScaled) 220 else 180),
+        targetValue = if (isScaled) LongPressReorderDefaults.FLOATING_SCALE else 1f,
+        animationSpec = tween(
+            durationMillis = if (isScaled) {
+                LongPressReorderDefaults.FLOATING_SCALE_MILLIS
+            } else {
+                LongPressReorderDefaults.FLOATING_SCALE_RESTORE_MILLIS
+            },
+        ),
         label = "tabSelectionScale",
     )
     val draggingAlpha by animateFloatAsState(
-        targetValue = if (isDragging) DRAGGING_CARD_ALPHA else 1f,
-        animationSpec = tween(durationMillis = TabListAnimationDefaults.DRAGGING_ALPHA_MILLIS),
+        targetValue = if (isDragging) LongPressReorderDefaults.DRAGGING_ITEM_ALPHA else 1f,
+        animationSpec = tween(durationMillis = LongPressReorderDefaults.DRAGGING_ALPHA_MILLIS),
         label = "tabDraggingAlpha",
     )
     val selectionDescription = stringResource(
@@ -248,35 +252,7 @@ internal fun TabListCard(
     var isFlyingOut by remember { mutableStateOf(false) }
     val velocityTracker = remember { VelocityTracker() }
     val density = LocalDensity.current
-    val dragHandoffOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    var dragHandoffAnimationJob by remember { mutableStateOf<Job?>(null) }
-
-    /**
-     * 抵抗付きPreviewの残差を設定し、カードの描画位置だけを指へ補間する。
-     */
-    fun animateDragHandoff(handoffOffset: Offset) {
-        dragHandoffAnimationJob?.cancel()
-        dragHandoffAnimationJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            dragHandoffOffset.snapTo(handoffOffset)
-            dragHandoffOffset.animateTo(
-                targetValue = Offset.Zero,
-                animationSpec = tween(
-                    durationMillis = TabListAnimationDefaults.DRAG_HANDOFF_MILLIS,
-                    easing = LinearOutSlowInEasing,
-                ),
-            )
-        }
-    }
-
-    /**
-     * drag終了時の描画handoffを停止し、Calvinのsettle animationと重ならないよう0へ戻す。
-     */
-    fun resetDragHandoff() {
-        dragHandoffAnimationJob?.cancel()
-        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            dragHandoffOffset.snapTo(Offset.Zero)
-        }
-    }
+    val dragHandoffState = rememberLongPressDragHandoffState()
 
     // 距離による削除しきい値はカード幅の55%。
     val swipeThreshold = remember(cardWidthPx) {
@@ -408,8 +384,8 @@ internal fun TabListCard(
             .fillMaxWidth()
             .graphicsLayer {
                 // 拡大とhandoffを外側へ置き、alpha layerによる境界clipを避ける。
-                translationX = dragHandoffOffset.value.x
-                translationY = dragHandoffOffset.value.y
+                translationX = dragHandoffState.offset.x
+                translationY = dragHandoffState.offset.y
                 scaleX = selectionScale
                 scaleY = selectionScale
                 transformOrigin = TransformOrigin.Center
@@ -452,7 +428,7 @@ internal fun TabListCard(
             ) {
                 val hapticFeedback = LocalHapticFeedback.current
                 val detector = reorderHandle?.takeUnless { isSelectionMode }?.let {
-                    SlevoTabDragGestureDetector(
+                    LongPressDragGestureDetector(
                         onLongPress = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                             currentOnLongPress.value(currentCardBounds.value)
@@ -462,15 +438,15 @@ internal fun TabListCard(
                             hapticFeedback.performHapticFeedback(
                                 HapticFeedbackType.GestureThresholdActivate,
                             )
-                            animateDragHandoff(handoffOffset)
+                            dragHandoffState.animateHandoff(handoffOffset)
                         },
                         onLongPressReleased = { currentOnLongPressReleased.value() },
                         onDragFinished = {
-                            resetDragHandoff()
+                            dragHandoffState.reset()
                             currentOnReorderFinished.value()
                         },
                         onDragCancelled = {
-                            resetDragHandoff()
+                            dragHandoffState.reset()
                             currentOnReorderCancelled.value()
                         },
                     )
