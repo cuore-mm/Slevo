@@ -92,6 +92,7 @@ import com.websarva.wings.android.slevo.ui.board.components.BoardFloatingToolbar
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchOverlay
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchResultContainer
 import com.websarva.wings.android.slevo.ui.board.components.BoardTopBar
+import com.websarva.wings.android.slevo.ui.board.components.isBoardListAtTop
 import com.websarva.wings.android.slevo.ui.board.components.rememberBoardChromeScrollController
 import com.websarva.wings.android.slevo.ui.board.components.shouldCollapseBoardTopBar
 import com.websarva.wings.android.slevo.ui.board.viewmodel.BoardRouteViewModel
@@ -250,8 +251,10 @@ fun BoardScaffold(
         }
         val isSettledListAtTop by remember(settledListState) {
             derivedStateOf {
-                settledListState.firstVisibleItemIndex == 0 &&
-                    settledListState.firstVisibleItemScrollOffset == 0
+                isBoardListAtTop(
+                    firstVisibleItemIndex = settledListState.firstVisibleItemIndex,
+                    firstVisibleItemScrollOffset = settledListState.firstVisibleItemScrollOffset,
+                )
             }
         }
 
@@ -308,6 +311,10 @@ fun BoardScaffold(
         LaunchedEffect(settledTabKey, isSettledListAtTop) {
             if (isSettledListAtTop) {
                 chromeScrollController.state.reset()
+                // 先頭スレッド（index = 1, offset = 0）で止まった場合も固定アンカー（index = 0）へ吸着させる。
+                if (settledListState.firstVisibleItemIndex != 0) {
+                    settledListState.scrollToItem(0)
+                }
             }
         }
         val isChromeCollapsed = chromeScrollController.state.isCollapsed

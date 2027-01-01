@@ -149,16 +149,32 @@ class BoardChromeScrollState(
 }
 
 /**
+ * スレッド一覧が先頭位置にあるかを判定する。
+ *
+ * `index = 0` は高さ `0.dp` の先頭固定アンカーのため、`index = 0` または
+ * 先頭スレッド（`index = 1`）かつオフセット `0` のときを先頭とみなす。
+ */
+internal fun isBoardListAtTop(
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+): Boolean {
+    return firstVisibleItemIndex == 0 ||
+        (firstVisibleItemIndex == 1 && firstVisibleItemScrollOffset == 0)
+}
+
+/**
  * スレッド一覧のスクロール位置から板トップバーを 1 段合体状態にすべきかを判定する。
  *
- * 先頭要素かつオフセットが [thresholdPx] 未満のときのみ 2 段展開し、それ以外は 1 段合体とする。
+ * `index = 0`（先頭アンカー）または先頭スレッド（`index = 1`）かつオフセットが [thresholdPx]
+ * 未満のときのみ 2 段展開し、それ以外は 1 段合体とする。
  */
 internal fun shouldCollapseBoardTopBar(
     firstVisibleItemIndex: Int,
     firstVisibleItemScrollOffset: Int,
     thresholdPx: Int,
 ): Boolean {
-    return firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset >= thresholdPx
+    return firstVisibleItemIndex > 1 ||
+        (firstVisibleItemIndex == 1 && firstVisibleItemScrollOffset >= thresholdPx)
 }
 
 /** 板トップバーを 2 段展開から 1 段合体へ切り替える先頭からのスクロール距離。 */

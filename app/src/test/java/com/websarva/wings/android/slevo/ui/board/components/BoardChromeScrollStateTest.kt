@@ -67,7 +67,15 @@ class BoardChromeScrollStateTest {
     }
 
     @Test
-    fun shouldCollapseBoardTopBar_collapsesWhenScrolledPastThresholdOrBeyondFirstItem() {
+    fun isBoardListAtTop_treatsTopAnchorAndFirstThreadZeroOffsetAsTop() {
+        assertTrue(isBoardListAtTop(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 0))
+        assertTrue(isBoardListAtTop(firstVisibleItemIndex = 1, firstVisibleItemScrollOffset = 0))
+        assertFalse(isBoardListAtTop(firstVisibleItemIndex = 1, firstVisibleItemScrollOffset = 1))
+        assertFalse(isBoardListAtTop(firstVisibleItemIndex = 2, firstVisibleItemScrollOffset = 0))
+    }
+
+    @Test
+    fun shouldCollapseBoardTopBar_collapsesWhenScrolledPastThresholdOrBeyondFirstThread() {
         assertFalse(
             shouldCollapseBoardTopBar(
                 firstVisibleItemIndex = 0,
@@ -77,21 +85,28 @@ class BoardChromeScrollStateTest {
         )
         assertFalse(
             shouldCollapseBoardTopBar(
-                firstVisibleItemIndex = 0,
+                firstVisibleItemIndex = 1,
+                firstVisibleItemScrollOffset = 0,
+                thresholdPx = 24,
+            ),
+        )
+        assertFalse(
+            shouldCollapseBoardTopBar(
+                firstVisibleItemIndex = 1,
                 firstVisibleItemScrollOffset = 23,
                 thresholdPx = 24,
             ),
         )
         assertTrue(
             shouldCollapseBoardTopBar(
-                firstVisibleItemIndex = 0,
+                firstVisibleItemIndex = 1,
                 firstVisibleItemScrollOffset = 24,
                 thresholdPx = 24,
             ),
         )
         assertTrue(
             shouldCollapseBoardTopBar(
-                firstVisibleItemIndex = 1,
+                firstVisibleItemIndex = 2,
                 firstVisibleItemScrollOffset = 0,
                 thresholdPx = 24,
             ),
