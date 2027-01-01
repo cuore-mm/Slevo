@@ -35,6 +35,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -272,12 +273,41 @@ class BoardRouteViewModelTest {
         collectJob.cancelAndJoin()
     }
 
+    @Test
+    fun uiStateFor_withCachedThreads_skipsInitialAutoRefresh() = runTest {
+        val tab = boardTab("https://example.com/test/", "board", boardId = 1L)
+        val dependencies = mockDependencies(
+            tabs = listOf(tab),
+            selectedTabKey = tab.boardUrl,
+            hasCachedThreads = true,
+        )
+        val viewModel = dependencies.createViewModel()
+
+        val uiState = viewModel.uiStateFor(tab.boardUrl)
+        val collectJob = backgroundScope.launch { uiState.collect() }
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) {
+            dependencies.boardRepository.refreshThreadList(
+                boardId = any(),
+                subjectUrl = any(),
+                refreshStartAt = any(),
+                isManual = any(),
+                onProgress = any(),
+            )
+        }
+        assertFalse(uiState.value.resetScroll)
+        assertFalse(uiState.value.isLoading)
+        collectJob.cancelAndJoin()
+    }
+
     private fun mockDependencies(
         tabs: List<BoardTabInfo>,
         selectedTabKey: String?,
         suspendRefresh: Boolean = false,
         refreshReturnsFalse: Boolean = false,
         ensuredBoardId: Long = 1L,
+        hasCachedThreads: Boolean = false,
     ): RouteDependencies {
         val openTabs = MutableStateFlow(tabs)
         val selectedKey = MutableStateFlow<String?>(selectedTabKey)
@@ -342,6 +372,7 @@ class BoardRouteViewModelTest {
         coEvery { boardRepository.ensureBoard(any()) } answers {
             firstArg<BoardInfo>().also(ensuredBoards::add).boardId.takeIf { it != 0L } ?: ensuredBoardId
         }
+        coEvery { boardRepository.hasCachedThreads(any()) } returns hasCachedThreads
         coEvery { boardRepository.fetchBoardNoname(any()) } returns null
         coEvery { boardRepository.updateBaseline(any(), any()) } returns Unit
 

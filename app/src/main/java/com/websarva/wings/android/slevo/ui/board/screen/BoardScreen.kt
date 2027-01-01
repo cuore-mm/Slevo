@@ -167,27 +167,30 @@ fun BoardScreen(
                 state = listState,
                 contentPadding = contentPadding,
             ) {
-                // 先頭スレッドの key 移動に引っ張られてスクロール位置がずれるのを防ぐ固定アンカー。
-                item(key = BOARD_LIST_TOP_ANCHOR_KEY) {
-                    Spacer(modifier = Modifier.height(0.dp))
-                }
-                itemsIndexed(
-                    items = threads,
-                    key = { _, item -> item.key },
-                ) { index, thread ->
-                    ThreadCard(
-                        threadInfo = thread,
-                        onClick = onClick,
-                        onLongClick = { onLongClick(thread) },
-                        searchQuery = searchQuery,
-                        momentumMean = momentumMean,
-                        momentumStd = momentumStd,
-                    )
-                    // 区切り線は先頭・末尾には出さず、アイテム間のみ左右余白付きで表示する。
-                    if (index < threads.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                if (threads.isNotEmpty()) {
+                    // 先頭スレッドの key 移動に引っ張られてスクロール位置がずれるのを防ぐ固定アンカー。
+                    // 空リスト描画中はアイテム数を 0 に保ち、LazyListState の復元位置が 0 へクランプされるのを防ぐ。
+                    item(key = BOARD_LIST_TOP_ANCHOR_KEY) {
+                        Spacer(modifier = Modifier.height(0.dp))
+                    }
+                    itemsIndexed(
+                        items = threads,
+                        key = { _, item -> item.key },
+                    ) { index, thread ->
+                        ThreadCard(
+                            threadInfo = thread,
+                            onClick = onClick,
+                            onLongClick = { onLongClick(thread) },
+                            searchQuery = searchQuery,
+                            momentumMean = momentumMean,
+                            momentumStd = momentumStd,
                         )
+                        // 区切り線は先頭・末尾には出さず、アイテム間のみ左右余白付きで表示する。
+                        if (index < threads.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                     }
                 }
             }

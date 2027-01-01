@@ -85,6 +85,14 @@ class BoardRepository @Inject constructor(
     }
 
     /**
+     * 指定した板IDにキャッシュ済みスレッド一覧が存在するかを返す。
+     * @param boardId 板ID
+     */
+    suspend fun hasCachedThreads(boardId: Long): Boolean = withContext(Dispatchers.IO) {
+        threadSummaryDao.hasThreadSummaries(boardId)
+    }
+
+    /**
      * 板の既読基準時刻を更新する。
      * @param boardId 板ID
      * @param baselineAt 新しい基準時刻

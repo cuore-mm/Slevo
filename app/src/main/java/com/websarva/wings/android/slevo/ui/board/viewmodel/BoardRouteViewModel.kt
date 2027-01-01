@@ -418,10 +418,10 @@ class BoardRouteViewModel @Inject constructor(
                 }
             }
             tabSessionStore.boardPostDialogController(tabKey).prepareIdentityHistory(ensuredId)
-            if (tabSessionStore.getBoardSessionState(tabKey).loadProgress == 0f && !tabSessionStore.getBoardSessionState(
-                    tabKey
-                ).isLoading
-            ) {
+            val sessionState = tabSessionStore.getBoardSessionState(tabKey)
+            val hasCachedThreads = boardRepository.hasCachedThreads(ensuredId)
+            // キャッシュ未取得の初回オープン時のみ自動取得し、取得済みの板は手動更新までキャッシュとスクロール位置を維持する。
+            if (!hasCachedThreads && sessionState.loadProgress == 0f && !sessionState.isLoading) {
                 launchBoardRefresh(tab.copy(boardId = ensuredId), isManual = false)
             }
         }

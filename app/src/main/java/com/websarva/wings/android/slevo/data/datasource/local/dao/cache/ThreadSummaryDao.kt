@@ -28,4 +28,8 @@ interface ThreadSummaryDao {
 
     @Query("SELECT threadId FROM thread_summaries WHERE boardId = :boardId")
     suspend fun getAllThreadIds(boardId: Long): List<String>
+
+    /** 指定板にキャッシュ済みスレッド一覧が 1 件以上存在するかを返す。 */
+    @Query("SELECT EXISTS(SELECT 1 FROM thread_summaries WHERE boardId = :boardId)")
+    suspend fun hasThreadSummaries(boardId: Long): Boolean
 }
