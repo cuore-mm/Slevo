@@ -3,6 +3,9 @@
     <string name="create_thread">スレッド作成</string>
     <string name="sort">並び替え</string>
     <string name="add_board">板を追加</string>
+    <string name="open_new_board">新しい板を開く</string>
+    <string name="open_boards">開いている板</string>
+    <string name="close_board_sidebar">サイドバーを閉じる</string>
     <string name="prompt_enter_bbs_menu_or_board_url">BBSMenuのURLを入力してください</string>
     <string name="dialog_confirm_delete_bbs">件の掲示板を削除しますか？</string>
     <string name="message_no_registered_bbs">登録されている掲示板がありません</string>

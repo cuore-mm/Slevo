@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.websarva.wings.android.slevo.data.backup.pending.PendingRestoreApplier
+import com.websarva.wings.android.slevo.ui.common.favicon.FaviconIcoDecoder
 import com.websarva.wings.android.slevo.ui.util.ImageLoadProgressInterceptor
 import com.websarva.wings.android.slevo.notification.NotificationChannels
 import dagger.hilt.android.HiltAndroidApp
@@ -51,6 +52,7 @@ class SlevoApplication : Application() {
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 .components {
+                    add(FaviconIcoDecoder.Factory())
                     add(
                         OkHttpNetworkFetcherFactory(
                             callFactory = { imageProgressClient }

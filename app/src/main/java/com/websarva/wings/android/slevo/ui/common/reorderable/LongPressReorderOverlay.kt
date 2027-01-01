@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,6 +68,7 @@ fun <T> LongPressReorderOverlay(
     horizontalAlignment: HorizontalAnchorAlignment = HorizontalAnchorAlignment.Start,
     verticalAlignment: VerticalAnchorAlignment = VerticalAnchorAlignment.Auto,
     verticalSpacing: Dp = 8.dp,
+    dimExtraEndWidth: Dp = 0.dp,
     floatingItemContent: @Composable (T) -> Unit,
     menuContent: @Composable ColumnScope.(T) -> Unit,
 ) {
@@ -114,10 +116,21 @@ fun <T> LongPressReorderOverlay(
             label = "longPressReorderDimAlpha",
         )
         if (isShowing || dimAlpha > 0f) {
+            val dimColor = Color.Black.copy(alpha = dimAlpha)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = dimAlpha))
+                    .drawBehind {
+                        // WideNavigationRail 等の末尾予約余白まで暗幕を途切れなく伸ばす。
+                        drawRect(
+                            color = dimColor,
+                            topLeft = Offset.Zero,
+                            size = Size(
+                                width = size.width + dimExtraEndWidth.toPx(),
+                                height = size.height,
+                            ),
+                        )
+                    }
                     .clickable(enabled = isInteractive) { onDismiss() },
             )
         }

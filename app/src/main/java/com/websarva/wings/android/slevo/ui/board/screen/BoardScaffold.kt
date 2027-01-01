@@ -31,12 +31,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +94,7 @@ import com.websarva.wings.android.slevo.ui.board.components.BOARD_TOP_BAR_EXPAND
 import com.websarva.wings.android.slevo.ui.board.components.BoardFloatingToolbar
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchOverlay
 import com.websarva.wings.android.slevo.ui.board.components.BoardSearchResultContainer
+import com.websarva.wings.android.slevo.ui.board.components.BoardTabSidebar
 import com.websarva.wings.android.slevo.ui.board.components.BoardTopBar
 import com.websarva.wings.android.slevo.ui.board.components.isBoardListAtTop
 import com.websarva.wings.android.slevo.ui.board.components.rememberBoardChromeScrollController
@@ -127,7 +131,11 @@ import kotlinx.coroutines.launch
  * M3E の上部 AppBar（通常／検索）・右下フローティングツールバー・下部横スワイプによるタブ切替と、
  * スクロール連動のクローム非表示・画面内シートを構成する。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class,
+)
 @Composable
 fun BoardScaffold(
     boardRoute: AppRoute.Board,
@@ -228,10 +236,13 @@ fun BoardScaffold(
 
         // --- Shared overlays and controller state ---
         val bookmarkSheetState = rememberModalBottomSheetState()
+        val sidebarBookmarkSheetState = rememberModalBottomSheetState()
         val threadInfoBookmarkSheetState = rememberModalBottomSheetState()
         val tabListSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sidebarRailState = rememberWideNavigationRailState(WideNavigationRailValue.Collapsed)
         var showTabListSheet by rememberSaveable { mutableStateOf(false) }
         var showUrlDialog by rememberSaveable { mutableStateOf(false) }
+        var sidebarDetailBoardUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
         // PendingMissingではsettled pageを優先し、selection keyを直接表示に使わない。
         val settledPage = pagerState.settledPage
@@ -438,8 +449,9 @@ fun BoardScaffold(
                         isScrolled = isTopBarCollapsed,
                         isLoading = settledUiState.isLoading,
                         loadProgress = settledUiState.loadProgress,
-                        // 左上メニューボタンは後続タスクで実装予定。
-                        onMenuClick = {},
+                        onMenuClick = {
+                            coroutineScope.launch { sidebarRailState.expand() }
+                        },
                         onSearchBarClick = {
                             routeViewModel.setSearchMode(settledTab.boardUrl, true)
                         },
@@ -855,6 +867,60 @@ fun BoardScaffold(
                     onDismissRequest = { showUrlDialog = false },
                 )
             }
+
+            // サイドバーから非表示中タブの「詳細」を開いた場合の専用シートとブックマークホスト。
+            val detailTargetUrl = sidebarDetailBoardUrl
+            if (detailTargetUrl != null && tabs.any { it.boardUrl == detailTargetUrl }) {
+                val detailUiState by routeViewModel.uiStateFor(detailTargetUrl).collectAsState()
+                BoardInfoBottomSheet(
+                    showBoardInfoSheet = true,
+                    onDismissRequest = { sidebarDetailBoardUrl = null },
+                    boardName = detailUiState.boardInfo.name,
+                    serviceName = detailUiState.serviceName,
+                    boardUrl = detailUiState.boardInfo.url,
+                    bookmarkStatus = detailUiState.bookmarkStatusState,
+                    onBookmarkClick = {
+                        routeViewModel.openBookmarkSheet(detailTargetUrl)
+                    },
+                )
+                BookmarkSheetHost(
+                    sheetState = sidebarBookmarkSheetState,
+                    holder = routeViewModel.bookmarkSheetHolderFor(detailTargetUrl),
+                    uiState = detailUiState.bookmarkSheetState,
+                )
+            }
+
+            BoardTabSidebar(
+                railState = sidebarRailState,
+                tabs = tabs,
+                selectedBoardUrl = targetTab.boardUrl,
+                onClose = {
+                    coroutineScope.launch { sidebarRailState.collapse() }
+                },
+                // 新規板追加の遷移先は後続タスクで接続する。
+                onOpenNewBoardClick = {},
+                onSelectTab = { tab ->
+                    tabSessionStore.selectBoardTab(tab.boardUrl)
+                    coroutineScope.launch { sidebarRailState.collapse() }
+                },
+                onDetailClick = { tab ->
+                    coroutineScope.launch { sidebarRailState.collapse() }
+                    if (tab.boardUrl == settledTab.boardUrl) {
+                        routeViewModel.openBoardInfoSheet(tab.boardUrl)
+                    } else {
+                        sidebarDetailBoardUrl = tab.boardUrl
+                    }
+                },
+                onCloseTab = { tab ->
+                    if (sidebarDetailBoardUrl == tab.boardUrl) {
+                        sidebarDetailBoardUrl = null
+                    }
+                    tabSessionStore.closeBoardTab(tab)
+                },
+                onReorderTabs = { orderedBoardUrls ->
+                    tabSessionStore.reorderBoardTabs(orderedBoardUrls)
+                },
+            )
         }
     }
 }
