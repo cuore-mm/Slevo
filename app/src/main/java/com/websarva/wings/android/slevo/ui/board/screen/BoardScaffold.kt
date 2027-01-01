@@ -294,11 +294,25 @@ fun BoardScaffold(
         val topBarCollapseThresholdPx = with(density) {
             BOARD_TOP_BAR_COLLAPSE_SCROLL_THRESHOLD.roundToPx()
         }
-        val isTopBarCollapsed by remember(settledListState, topBarCollapseThresholdPx) {
+        // スワイプ遷移中のトップバー展開・折りたたみを早めるため、確定前の targetPage を参照する。
+        val targetTab = tabs.getOrNull(pagerState.targetPage) ?: settledTab
+        val targetTabKey = getKey(targetTab)
+        val targetListState = listStates.getOrPut(targetTabKey) {
+            LazyListState(
+                firstVisibleItemIndex = targetTab.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = targetTab.firstVisibleItemScrollOffset,
+            )
+        }
+        val topBarTitle = if (targetTab.boardUrl == settledTab.boardUrl) {
+            settledUiState.boardInfo.name
+        } else {
+            targetTab.boardName.ifBlank { settledUiState.boardInfo.name }
+        }
+        val isTopBarCollapsed by remember(targetListState, topBarCollapseThresholdPx) {
             derivedStateOf {
                 shouldCollapseBoardTopBar(
-                    firstVisibleItemIndex = settledListState.firstVisibleItemIndex,
-                    firstVisibleItemScrollOffset = settledListState.firstVisibleItemScrollOffset,
+                    firstVisibleItemIndex = targetListState.firstVisibleItemIndex,
+                    firstVisibleItemScrollOffset = targetListState.firstVisibleItemScrollOffset,
                     thresholdPx = topBarCollapseThresholdPx,
                 )
             }
@@ -419,7 +433,7 @@ fun BoardScaffold(
                 contentWindowInsets = WindowInsets(0),
                 topBar = {
                     BoardTopBar(
-                        title = settledUiState.boardInfo.name,
+                        title = topBarTitle,
                         searchBarState = searchBarState,
                         isScrolled = isTopBarCollapsed,
                         isLoading = settledUiState.isLoading,
