@@ -13,7 +13,7 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,16 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.websarva.wings.android.slevo.ui.theme.SlevoTheme
 
 private val BADGE_SIZE = 28.dp
@@ -77,23 +72,21 @@ fun BoardFaviconBadge(
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val badgeBackground = if (isDarkSurface) DARK_THEME_BADGE_BACKGROUND else Color.White
     val context = LocalContext.current
+    val loadState = activeUrl?.let(FaviconImageStore::stateFor)
+    val loadedImage = (loadState as? FaviconImageLoadState.Loaded)?.image
 
-    val painter = if (activeUrl != null) {
-        val request = remember(activeUrl, context) {
-            ImageRequest.Builder(context)
-                .data(activeUrl)
-                .size(Size.ORIGINAL)
-                .build()
-        }
-        rememberAsyncImagePainter(
-            model = request,
-            filterQuality = FilterQuality.High,
-            onSuccess = {
+    LaunchedEffect(activeUrl, loadState) {
+        if (activeUrl == null) return@LaunchedEffect
+
+        when (loadState) {
+            null -> FaviconImageStore.load(context, activeUrl)
+            is FaviconImageLoadState.Loaded -> {
                 if (cacheKey != null) {
                     FaviconUrlResolver.recordResolved(cacheKey, activeUrl)
                 }
-            },
-            onError = {
+            }
+            FaviconImageLoadState.Failed -> {
+                // 取得済みホストの URL が失敗した場合は再試行せずフォールバックへ切り替える。
                 if (cachedEntry is FaviconCacheEntry.Resolved) {
                     isResolvedMissing = true
                 } else if (candidateIndex + 1 < candidates.size) {
@@ -104,17 +97,12 @@ fun BoardFaviconBadge(
                         FaviconUrlResolver.recordMissing(cacheKey)
                     }
                 }
-            },
-        )
-    } else {
-        null
+            }
+        }
     }
 
-    val painterState = painter?.state?.collectAsState()?.value
-    val isLoaded = painterState is AsyncImagePainter.State.Success
-
     // --- Layout ---
-    if (painter != null && isLoaded) {
+    if (loadedImage != null) {
         Box(
             modifier = modifier
                 .size(BADGE_SIZE)
@@ -128,7 +116,7 @@ fun BoardFaviconBadge(
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painter,
+                bitmap = loadedImage,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -145,14 +133,6 @@ fun BoardFaviconBadge(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            // 読み込み中も painter をコンポジションへ残し、非同期取得を発火させる。
-            if (painter != null) {
-                Image(
-                    painter = painter,
-                    contentDescription = null,
-                    modifier = Modifier.size(0.dp),
-                )
-            }
             Icon(
                 imageVector = Icons.Outlined.Forum,
                 contentDescription = null,
