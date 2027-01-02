@@ -35,7 +35,7 @@ kermit = "2.1.0"
 zoomableImageCoil3 = "0.18.0"
 desugarJdkLibs = "2.1.5"
 haze = "1.7.2"
-reorderable = "3.1.0"
+reorderable = "3.2.0"
 
 [libraries]
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutlibrariesComposeM3" }
