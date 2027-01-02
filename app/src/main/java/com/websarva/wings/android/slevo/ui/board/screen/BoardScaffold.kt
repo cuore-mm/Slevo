@@ -304,6 +304,12 @@ fun BoardScaffold(
         }
         // スワイプ遷移中のトップバー展開・折りたたみを早めるため、確定前の targetPage を参照する。
         val targetTab = tabs.getOrNull(pagerState.targetPage) ?: settledTab
+        // 並び替え直後は page index とタブ順が一時的にずれるため、選択表示は選択中 key を優先する。
+        val sidebarSelectedBoardUrl = when (val selection = boardPresentationState.selection) {
+            is TabSelectionResolution.Selected -> selection.key
+            is TabSelectionResolution.PendingMissing -> selection.key
+            else -> targetTab.boardUrl
+        }
         val targetTabKey = getKey(targetTab)
         val targetListState = listStates.getOrPut(targetTabKey) {
             LazyListState(
@@ -890,7 +896,7 @@ fun BoardScaffold(
             BoardTabSidebar(
                 railState = sidebarRailState,
                 tabs = tabs,
-                selectedBoardUrl = targetTab.boardUrl,
+                selectedBoardUrl = sidebarSelectedBoardUrl,
                 onClose = {
                     coroutineScope.launch { sidebarRailState.collapse() }
                 },
