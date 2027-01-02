@@ -47,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.websarva.wings.android.slevo.R
 import com.websarva.wings.android.slevo.ui.common.AnchoredOverlayMenuItem
+import com.websarva.wings.android.slevo.ui.common.DialogSystemBarsEffect
 import com.websarva.wings.android.slevo.ui.common.favicon.BoardFaviconBadge
 import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressReorderController
 import com.websarva.wings.android.slevo.ui.common.reorderable.LongPressReorderOverlay
@@ -134,6 +135,8 @@ internal fun BoardTabSidebarContent(
     onReorderTabs: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    DialogSystemBarsEffect()
+
     val reorderState = controller.state
     val errorColor = MaterialTheme.colorScheme.error
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
