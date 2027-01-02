@@ -6,11 +6,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 
 /**
@@ -41,74 +43,57 @@ internal fun <TabInfo : Any, Key : Any> rememberCachedTabPresentationState(
 /**
  * タブ選択状態と HorizontalPager のページ位置を同期する。
  *
- * programmatic scroll、ユーザーによるページ確定通知、外部ページ移動フローを一括で処理し、
- * PendingMissing 中は表示中ページと選択通知を維持する。
+ * 選択状態を正として programmatic scroll を行い、外部ページ移動フローだけは
+ * アニメーション完了後に移動先タブを選択通知する。Pager の確定ページから
+ * 選択状態を推測して書き戻す経路は持たない。
  */
 @Composable
-internal fun <TabInfo : Any, Key : Any> SyncBbsTabPager(
+internal fun <TabInfo : Any> SyncBbsTabPager(
     pagerState: PagerState,
     tabs: List<TabInfo>,
     displayDecision: TabDisplayDecision,
-    selectedKey: Key?,
-    getKey: (TabInfo) -> Key,
     animateAdjacentSelection: Boolean,
     onTabSelected: (TabInfo) -> Unit,
     animateToPageFlow: Flow<Int>?,
 ) {
     val selectedPage = (displayDecision as? TabDisplayDecision.Selected)?.index ?: -1
-    var lastSynchronizedSelectedKey by remember { mutableStateOf(selectedKey) }
 
     // --- Selection synchronization ---
-    LaunchedEffect(displayDecision, tabs, animateAdjacentSelection) {
-        if (displayDecision is TabDisplayDecision.Selected &&
-            selectedPage in tabs.indices &&
-            pagerState.currentPage != selectedPage
-        ) {
-            val moveBehavior = pagerMoveBehavior(pagerState.currentPage, selectedPage, tabs.size)
-                .let { behavior ->
-                    if (!animateAdjacentSelection && behavior == PagerMoveBehavior.Animate) {
-                        PagerMoveBehavior.Immediate
-                    } else {
-                        behavior
-                    }
+    LaunchedEffect(selectedPage, tabs.size, animateAdjacentSelection) {
+        val moveBehavior = pagerMoveBehavior(pagerState.currentPage, selectedPage, tabs.size)
+            .let { behavior ->
+                if (!animateAdjacentSelection && behavior == PagerMoveBehavior.Animate) {
+                    PagerMoveBehavior.Immediate
+                } else {
+                    behavior
                 }
-            when (moveBehavior) {
-                PagerMoveBehavior.Animate -> pagerState.animateScrollToPage(selectedPage)
-                PagerMoveBehavior.Immediate -> pagerState.scrollToPage(selectedPage)
-                PagerMoveBehavior.None -> Unit
             }
+        when (moveBehavior) {
+            PagerMoveBehavior.Animate -> pagerState.animateScrollToPage(selectedPage)
+            PagerMoveBehavior.Immediate -> pagerState.scrollToPage(selectedPage)
+            PagerMoveBehavior.None -> Unit
         }
     }
 
-    // --- Settled page notification ---
-    LaunchedEffect(pagerState, tabs, displayDecision, selectedKey) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collectLatest { page ->
-                // PendingMissing中は一覧の再bindによる選択callbackを抑止する。
-                if (displayDecision !is TabDisplayDecision.Selected) return@collectLatest
-                val settledTab = tabs.getOrNull(page) ?: return@collectLatest
-                val selectedTab = tabs.getOrNull(selectedPage) ?: return@collectLatest
-                // selected key起因のprogrammatic scroll中はユーザー選択として通知しない。
-                if (selectedKey != lastSynchronizedSelectedKey) {
-                    if (page == selectedPage) lastSynchronizedSelectedKey = selectedKey
-                    return@collectLatest
-                }
-                if (getKey(settledTab) != getKey(selectedTab)) {
-                    onTabSelected(settledTab)
-                }
-            }
-    }
-
     // --- External page animation ---
+    val currentTabs by rememberUpdatedState(tabs)
+    val currentOnTabSelected by rememberUpdatedState(onTabSelected)
     LaunchedEffect(animateToPageFlow, pagerState) {
         animateToPageFlow?.let { flow ->
             flow.collectLatest { target ->
                 if (pagerState.pageCount <= 0) return@collectLatest
                 val bounded = target.coerceIn(0, pagerState.pageCount - 1)
                 if (bounded != pagerState.currentPage) {
-                    pagerState.animateScrollToPage(bounded)
+                    try {
+                        pagerState.animateScrollToPage(bounded)
+                    } catch (cancellation: CancellationException) {
+                        // 選択同期スクロールへ交代した場合は通知せず、Effect自体の破棄だけ伝播する。
+                        currentCoroutineContext().ensureActive()
+                        return@collectLatest
+                    }
                 }
+                val targetTab = currentTabs.getOrNull(bounded) ?: return@collectLatest
+                currentOnTabSelected(targetTab)
             }
         }
     }

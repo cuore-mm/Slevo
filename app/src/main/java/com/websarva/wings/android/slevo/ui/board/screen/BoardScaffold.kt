@@ -200,7 +200,6 @@ fun BoardScaffold(
     val renderState = rememberCachedTabPresentationState(boardPresentationState)
     val tabs = renderState.tabs
     val selectedPage = (displayDecision as? TabDisplayDecision.Selected)?.index ?: -1
-    val selectedKey = (boardPresentationState.selection as? TabSelectionResolution.Selected)?.key
 
     DisposableEffect(Unit) {
         onDispose {
@@ -227,8 +226,6 @@ fun BoardScaffold(
             pagerState = pagerState,
             tabs = tabs,
             displayDecision = displayDecision,
-            selectedKey = selectedKey,
-            getKey = getKey,
             animateAdjacentSelection = false,
             onTabSelected = { tabSessionStore.selectBoardTab(it.boardUrl) },
             animateToPageFlow = tabSessionStore.boardPageAnimation,

@@ -201,7 +201,6 @@ fun ThreadScaffold(
     val renderState = rememberCachedTabPresentationState(threadPresentationState)
     val tabs = renderState.tabs
     val selectedPage = (displayDecision as? TabDisplayDecision.Selected)?.index ?: -1
-    val selectedKey = (threadPresentationState.selection as? TabSelectionResolution.Selected)?.key
 
     if (tabs.isNotEmpty()) {
         // --- Pager state ---
@@ -221,8 +220,6 @@ fun ThreadScaffold(
             pagerState = pagerState,
             tabs = tabs,
             displayDecision = displayDecision,
-            selectedKey = selectedKey,
-            getKey = getKey,
             animateAdjacentSelection = true,
             onTabSelected = { tabSessionStore.selectThreadTab(it.id) },
             animateToPageFlow = tabSessionStore.threadPageAnimation,
