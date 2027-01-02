@@ -901,7 +901,6 @@ fun BoardScaffold(
                     coroutineScope.launch { sidebarRailState.collapse() }
                 },
                 onDetailClick = { tab ->
-                    coroutineScope.launch { sidebarRailState.collapse() }
                     if (tab.boardUrl == settledTab.boardUrl) {
                         routeViewModel.openBoardInfoSheet(tab.boardUrl)
                     } else {
